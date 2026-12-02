@@ -1,6 +1,6 @@
 [project]
 name = "project-sandbox-tui"
-version = "0.4.0"
+version = "0.5.0"
 description = "Minimal vim/ranger-style TUI for running project-sandbox sessions per branch"
 readme = "README.md"
 license = "MIT"
@@ -28,7 +28,7 @@ dependencies = [
     "tomlkit>=0.13,<0.16",  # sbx-tui config set/unset: edit TOML, keeping comments
     # The sandbox launcher; also importable for agent/runtime discovery. 0.x
     # minors change CLI flags, so the upper bound is the next minor.
-    "project-sandbox>=0.4.2,<0.5",
+    "project-sandbox>=0.5,<0.6",
 ]
 
 [project.urls]
