@@ -112,8 +112,7 @@ sbx-tui tries it and treats exit 2 as unsupported.
 - Two records with the same caller ID (the launcher allows duplicates) → the
   newest `started_at` wins.
 
-## Open Questions
+## Extra Questions
 
-- Should an unresolved stop of an interactive session on Apple container or
-  Podman offer the raw runtime stop as a further step, or keep "stop it from
-  its terminal"?
+- An unresolved stop of an interactive session on Apple container or
+  Podman should offer the raw runtime stop as a further step.
