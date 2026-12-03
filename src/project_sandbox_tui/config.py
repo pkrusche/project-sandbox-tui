@@ -455,6 +455,7 @@ class Config:
                 effort=persona.effort if row.effort else "",
                 fast=persona.fast and row.fast,
                 gateway=row.gateway,
+                providers=list(catalogue.row_providers(self, row)) or None,
             )
         profile = self.profiles.get(name)
         if profile is None:
@@ -1860,6 +1861,7 @@ def _resolve_persona(
         fast=persona.fast and row.fast,
         timeout=timeout,
         gateway=row.gateway,
+        providers=catalogue.row_providers(cfg, row),
         persona=name,
         provider=row.id,
         level=level,

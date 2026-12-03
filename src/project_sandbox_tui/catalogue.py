@@ -106,6 +106,12 @@ def row_agent(cfg: Config, row: ProviderRow) -> str:
     return cfg.catalogue.gateway_agent if row.gateway else row.agent
 
 
+def row_providers(cfg: Config, row: ProviderRow) -> tuple[str, ...]:
+    if row.gateway or row_agent(cfg, row) in ("claude", "codex", "copilot"):
+        return ()
+    return (row.vendor,) if row.vendor in ("anthropic", "openai") else ()
+
+
 def model_for(cfg: Config, row: ProviderRow, tier: str) -> str | None:
     """The model ``row`` runs for ``tier``, or None when the tier is unavailable.
 

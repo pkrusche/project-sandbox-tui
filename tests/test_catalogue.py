@@ -242,3 +242,10 @@ def test_other_kinds_reuse_action_settings() -> None:
             expected.extra_args,
         )
         assert setup.level == 2
+
+
+def test_firewall_providers_derive_from_rows() -> None:
+    cfg = c.Config()
+    assert all(not cat.row_providers(cfg, row) for row in cat.ROWS)
+    row = cat.ProviderRow("direct-pi", "Direct Pi", "anthropic", "pi")
+    assert cat.row_providers(cfg, row) == ("anthropic",)
