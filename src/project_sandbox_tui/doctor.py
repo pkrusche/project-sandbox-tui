@@ -42,7 +42,7 @@ from project_sandbox_tui.config import (
     resolve_selection,
     unproxied_gateway,
 )
-from project_sandbox_tui.sandbox import runtime_cli
+from project_sandbox_tui.sandbox import history_arg, runtime_cli
 from project_sandbox_tui.vcs import Branch, VcsError, detect, main_branch
 
 # The jj release CI tests against; older ones may lack template keywords or flags.
@@ -787,6 +787,35 @@ def check_agent_selections(
     return checks
 
 
+def check_agent_history(cfg: Config) -> list[Check]:
+    key = "sandbox.persist_agent_history"
+    checks = (
+        [Check(key, "ok", "Claude history is kept")] if cfg.sandbox.persist_agent_history else []
+    )
+    if history_arg(cfg.sandbox.extra_args):
+        checks.append(
+            Check("sandbox.extra_args", "ok", "Claude history is kept through extra_args")
+        )
+    for name, profile in cfg.profiles.items():
+        if profile.persist_agent_history:
+            checks.append(Check(f"profiles.{name}.persist_agent_history", "ok", "enabled"))
+        if history_arg(profile.extra_args):
+            checks.append(
+                Check(
+                    f"profiles.{name}.extra_args", "ok", "Claude history is kept through extra_args"
+                )
+            )
+    if not checks and (
+        cfg.defaults.agent == "claude"
+        or any(profile.agent == "claude" for profile in cfg.profiles.values())
+        or any(action.agent == "claude" or action.persona for action in cfg.actions.values())
+    ):
+        checks.append(
+            Check(key, "ok", "Claude history is temporary", f"set {key} = true to keep it")
+        )
+    return checks
+
+
 def run_checks(
     path: Path,
     global_path: Path | None = None,
@@ -818,6 +847,7 @@ def run_checks(
     checks += check_agent_selections(
         cfg, caps, models_mod.load_store(), last=LastUsed.load(repo) if repo else None
     )
+    checks += check_agent_history(cfg)
     checks += check_config(cfg, repo)
     checks += check_feedback(cfg, repo, runner, caps)
     if repo is not None:

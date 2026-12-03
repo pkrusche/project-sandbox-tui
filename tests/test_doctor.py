@@ -724,3 +724,18 @@ def test_doctor_reports_direct_profiles_with_missing_providers(home: Path) -> No
     cfg.network.internet_proxy = "http://proxy:3128"
     checks = doctor.check_agent_selections(cfg, discovered(), home=home)
     assert not any(check.name.endswith(".providers") for check in checks)
+
+
+def test_doctor_reports_history_mode() -> None:
+    cfg = Config()
+    (check,) = doctor.check_agent_history(cfg)
+    assert check.name == "sandbox.persist_agent_history"
+    assert "temporary" in check.detail
+    cfg.sandbox.persist_agent_history = True
+    cfg.sandbox.extra_args = ["--persist-agent-history"]
+    cfg.profiles["keep"] = AgentProfile(persist_agent_history=True)
+    assert {check.name for check in doctor.check_agent_history(cfg)} == {
+        "sandbox.persist_agent_history",
+        "sandbox.extra_args",
+        "profiles.keep.persist_agent_history",
+    }
