@@ -356,6 +356,38 @@ def test_gateway_launch_without_agent_proxy_is_an_error(tmp_path: Path) -> None:
         build_argv(cfg, tmp_path, LaunchSpec(branch="b", agent="pi", model="m", gateway=True))
 
 
+@pytest.mark.parametrize(
+    ("agent", "default", "override", "mode", "keeps"),
+    [
+        ("claude", False, None, "interactive", False),
+        ("claude", False, True, "interactive", True),
+        ("claude", True, False, "interactive", False),
+        ("claude", True, None, "background", True),
+        ("codex", True, None, "interactive", False),
+    ],
+)
+def test_history_profile_resolution(tmp_path: Path, agent, default, override, mode, keeps) -> None:
+    from project_sandbox_tui.capabilities import Capabilities
+    from project_sandbox_tui.config import (
+        AgentProfile,
+        LastUsed,
+        Selection,
+        StepChoice,
+        resolve_selection,
+    )
+
+    cfg = Config(project=Project(base_image="x"))
+    cfg.sandbox.persist_agent_history = default
+    cfg.profiles["work"] = AgentProfile(agent=agent, persist_agent_history=override)
+    setup = resolve_selection(cfg, LastUsed(), Selection(StepChoice("profile", "work")))
+    spec = LaunchSpec.from_setup(setup, "feat", mode, "go")
+    spec = LaunchSpec.from_dict(spec.to_dict())
+    paths = RunPaths(tmp_path / "log", tmp_path / "summary", tmp_path / "output")
+    assert ("--persist-agent-history" in build_argv(cfg, tmp_path, spec, paths)) is keeps
+    old = Capabilities(persist_history=False)
+    assert "--persist-agent-history" not in build_argv(cfg, tmp_path, spec, paths, caps=old)
+
+
 def test_saved_provider_settings() -> None:
     spec = LaunchSpec("feat", "pi", providers=("openai",))
     doc = spec.to_dict()

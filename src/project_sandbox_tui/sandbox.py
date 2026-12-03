@@ -52,6 +52,7 @@ class LaunchSpec:
     provider: str = ""  # provider row of a persona selection, for display
     level: int | None = None  # security level; None = the project default at dispatch
     providers: tuple[str, ...] = ()
+    persist_history: bool = False
 
     def agent_settings(self) -> AgentProfile:
         return AgentProfile(
@@ -62,6 +63,7 @@ class LaunchSpec:
             extra_args=list(self.extra_args),
             gateway=self.gateway,
             providers=list(self.providers) or None,
+            persist_agent_history=self.persist_history or None,
         )
 
     @classmethod
@@ -86,6 +88,7 @@ class LaunchSpec:
             provider=setup.provider,
             level=setup.level,
             providers=setup.providers,
+            persist_history=setup.persist_history,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,6 +111,7 @@ class LaunchSpec:
             "provider": self.provider,
             "level": self.level,
             "providers": list(self.providers),
+            "persist_history": self.persist_history,
         }
 
     @classmethod
@@ -137,6 +141,7 @@ class LaunchSpec:
             providers=tuple(p for p in providers if p in FIREWALL_PROVIDERS)
             if isinstance(providers, list)
             else (),
+            persist_history=raw.get("persist_history") is True,
         )
 
     @property
@@ -204,6 +209,10 @@ def validate_launch_target(cfg: Config, spec: LaunchSpec) -> None:
             )
 
 
+def history_arg(args: list[str]) -> bool:
+    return any(arg == "--persist-agent-history" for arg in args)
+
+
 def build_argv(
     cfg: Config,
     repo: Path,
@@ -269,6 +278,8 @@ def build_argv(
         argv.append(f"--effort={spec.effort}")
     if spec.fast and spec.agent in FAST_AGENTS:
         argv.append("--fast")
+    if spec.agent == "claude" and spec.persist_history and caps.persist_history:
+        argv.append("--persist-agent-history")
 
     # network: corporate settings for every launch, then the level's flags (or,
     # without a security level, the [network] flags as before levels existed)

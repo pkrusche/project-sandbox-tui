@@ -1763,6 +1763,7 @@ class ActionSettings:
     profile: str = ""  # the named profile used, "" otherwise
     gateway: bool = False
     providers: tuple[str, ...] = ()
+    persist_history: bool = False
 
     def label(self) -> str:
         parts = [
@@ -1868,6 +1869,7 @@ def _resolve_persona(
         timeout=timeout,
         gateway=row.gateway,
         providers=catalogue.row_providers(cfg, row),
+        persist_history=cfg.sandbox.persist_agent_history,
         persona=name,
         provider=row.id,
         level=level,
@@ -1896,6 +1898,7 @@ def resolve_action_settings(
             profile=choice.profile,
             gateway=profile.gateway,  # kept as configured: launch checks reject misuse
             providers=tuple(profile.providers or ()),
+            persist_history=profile_history(cfg, profile),
         )
     if choice.kind == "action":
         agent = action.agent or defaults.agent
@@ -1907,6 +1910,7 @@ def resolve_action_settings(
             timeout=timeout,
             gateway=resolve_gateway(cfg, last, agent),
             providers=tuple(action.providers or ()),
+            persist_history=cfg.sandbox.persist_agent_history,
         )
     return ActionSettings(
         agent=defaults.agent,
@@ -1917,7 +1921,13 @@ def resolve_action_settings(
         extra_args=list(last.extra_args),
         gateway=defaults.gateway,
         providers=custom_providers(cfg, last, defaults.agent),
+        persist_history=cfg.sandbox.persist_agent_history,
     )
+
+
+def profile_history(cfg: Config, profile: AgentProfile) -> bool:
+    override = profile.persist_agent_history
+    return cfg.sandbox.persist_agent_history if override is None else override
 
 
 def custom_providers(cfg: Config, last: LastUsed, agent: str) -> tuple[str, ...]:

@@ -28,6 +28,7 @@ from project_sandbox_tui.config import (
     ResolvedSetup,
     Selection,
     StepChoice,
+    profile_history,
     remembered_selection,
     resolve_selection,
 )
@@ -480,17 +481,16 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
                 [],
                 setup.gateway,
                 list(setup.providers),
+                setup.persist_history,
             )
         if name := self._selected_profile():
             return self.cfg.profiles[name]
         controls = self.query_one(AgentControls)
         profile = controls.current_profile()
-        if (
-            self.saved_spec is not None
-            and profile.agent == self.saved_spec.agent
-            and not controls.query_one("#providers", CycleField).display
-        ):
-            profile.providers = list(self.saved_spec.providers)
+        if self.saved_spec is not None and profile.agent == self.saved_spec.agent:
+            profile.persist_agent_history = self.saved_spec.persist_history
+            if not controls.query_one("#providers", CycleField).display:
+                profile.providers = list(self.saved_spec.providers)
         return profile
 
     def _reset_level(self, start: int | None = None) -> None:
@@ -639,6 +639,7 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
             provider=self._value("#provider", "") if self._persona_mode() else "",
             level=self._level(),
             providers=tuple(profile.providers or ()),
+            persist_history=profile_history(self.cfg, profile),
         )
 
     def _update_preview(self) -> None:
