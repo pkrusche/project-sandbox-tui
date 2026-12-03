@@ -1046,3 +1046,16 @@ def test_preparing_external_session_reserves_bookmark(repo: Path) -> None:
     )
     sessions = running_by_branch([rec], repo, ["topic"], None)
     assert "outside" in (JobManager(repo, Config()).busy_reason("topic", sessions) or "")
+
+
+def test_unknown_session_id_and_timed_out_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    jobs = JobManager(tmp_path, Config())
+    run = Mock(side_effect=subprocess.TimeoutExpired("project-sandbox", 15))
+    monkeypatch.setattr(subprocess, "run", run)
+    assert jobs._stop_session("sid") == "unresolved"
+    assert run.call_args.args[0] == ["project-sandbox", "sessions", "stop", "sid"]
+    assert run.call_args.kwargs["timeout"] == 15

@@ -1131,6 +1131,23 @@ class JobManager:
         # The waiter started at launch owns the child even without this handle.
         self._procs.pop(branch, None)
 
+    def _stop_session(self, session_id: str) -> str:
+        if not session_id or session_id.startswith("-") or not session_id.isprintable():
+            return ""
+        try:
+            result = subprocess.run(
+                [*self.cfg.sandbox_command(), "sessions", "stop", session_id],
+                cwd=self.repo,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired, ConfigError):
+            return "unresolved"
+        return {0: "stopped", 3: "stopping"}.get(result.returncode, "unresolved")
+
     def _cancel(self, branch: str, sessions: dict[str, SessionRecord]) -> str:
         job = self.jobs.get(branch)
         if job is None:
