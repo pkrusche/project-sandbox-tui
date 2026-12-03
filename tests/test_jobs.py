@@ -1101,6 +1101,44 @@ def test_external_stop_through_launcher(
         assert jobs.jobs["topic"].status == "interrupted"
 
 
+@pytest.mark.parametrize("result", ["stopped", "stopping", "unresolved"])
+def test_final_external_press_falls_back_to_runtime_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: str
+) -> None:
+    # An agent that ignores SIGTERM, such as an interactive bash, never finishes
+    # a launcher stop; the third press stops its container through the runtime.
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    jobs = JobManager(tmp_path, Config())
+    monkeypatch.setattr(jobs, "_stop_session", Mock(return_value=result))
+    job = JobRecord(
+        "topic",
+        LaunchSpec("topic", "bash"),
+        0,
+        "2026-01-01T00:00:00Z",
+        external=True,
+        session_id="abc",
+        container_name="sandbox-container",
+        runtime="docker",
+    )
+    jobs.save(job)
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    jobs.cancel("topic", {})
+    jobs.cancel("topic", {})
+    spawn.assert_not_called()
+    message = jobs.cancel("topic", {})
+    assert "record forgotten" in message and "topic" not in jobs.jobs
+    if result != "stopped":
+        assert "requested container stop for sandbox-container" in message
+        assert "stop it from its terminal" not in message
+        assert spawn.call_args.args[0] == ["docker", "stop", "sandbox-container"]
+    else:
+        assert "session stop confirmed" in message
+        spawn.assert_not_called()
+
+
 @pytest.mark.parametrize("outcome", ["stopped", "unresolved"])
 def test_hard_cancel_requests_launcher_stop_before_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str

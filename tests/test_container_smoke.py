@@ -7,12 +7,16 @@ No fake agent, API keys, or calls to a model provider are involved.
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import http.server
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
+import sys
+import termios
 import threading
 import time
 import uuid
@@ -21,10 +25,16 @@ from pathlib import Path
 
 import pytest
 
-from project_sandbox_tui import doctor, feedback
+from project_sandbox_tui import doctor, feedback, launchers
 from project_sandbox_tui.config import Config, WorkspaceSkill
 from project_sandbox_tui.jobs import BusyError, JobManager, JobRecord
-from project_sandbox_tui.sandbox import LaunchSpec, read_sessions, running_by_branch, runtime_cli
+from project_sandbox_tui.sandbox import (
+    LaunchSpec,
+    build_argv,
+    read_sessions,
+    running_by_branch,
+    runtime_cli,
+)
 from project_sandbox_tui.vcs import JjBackend, workspace_path
 from project_sandbox_tui.workspace_skills import WorkspacePreparer
 from tests.conftest import run
@@ -452,4 +462,153 @@ def test_real_gateway_at_level_3(
         assert done.reported_success, _diagnostics(done)
     finally:
         server.shutdown()
+        _cleanup(manager, cli, image)
+
+
+FORWARDING_WRAPPER = Path(__file__).with_name("forwarding_wrapper.py")
+
+
+def _until(ready: Callable[[], bool], timeout: float, step: float = 0.5) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if ready():
+            return True
+        time.sleep(step)
+    return False
+
+
+def _press_x(manager: JobManager, branch: str) -> str:
+    """Cancel the displayed run the way the TUI's `x` does."""
+    sessions = running_by_branch(read_sessions(), manager.repo, [branch], None)
+    manager.refresh(sessions)
+    message, _ = manager.cancel_selected(manager.jobs[branch], sessions)
+    return message
+
+
+def _finished(manager: JobManager, branch: str, timeout: float) -> bool:
+    def done() -> bool:
+        manager.refresh(running_by_branch(read_sessions(), manager.repo, [branch], None))
+        return not manager.jobs[branch].running
+
+    return _until(done, timeout)
+
+
+def _captured_work(summary_path: str, jj_repo: Path) -> bool:
+    capture = json.loads(Path(summary_path).read_text()).get("capture") or {}
+    if capture.get("status") != "captured" or not capture.get("jj_commit_id"):
+        return False
+    files = run("jj", "file", "list", "-r", capture["jj_commit_id"], cwd=jj_repo)
+    return "work.txt" in files.split()
+
+
+def test_real_stop_with_x(
+    jj_repo: Path, pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`x` stops runs with their work captured (adopt-session-records-v2 task 4.2).
+
+    The launcher runs behind a wrapper that forwards SIGINT, as `uv run` does, so
+    a SIGINT delivered twice would abort the launcher's capture.
+    """
+    cfg = Config()
+    command = pytestconfig.getoption("--container-command")
+    cfg.sandbox.command = shlex.join([sys.executable, str(FORWARDING_WRAPPER)]) + " " + command
+    cfg.sandbox.runtime = pytestconfig.getoption("--container-runtime")
+    cfg.sandbox.no_forward_credentials = True
+    cfg.project.base_image = pytestconfig.getoption("--container-base-image")
+    cfg.project.keep_workspace = True
+    for check in (
+        doctor.check_jj(doctor.run),
+        doctor.check_project_sandbox(cfg, doctor.run),
+        doctor.check_runtime(cfg, doctor.run, shutil.which),
+    ):
+        assert check.status == "ok", check.render()
+    cli = runtime_cli(cfg.sandbox.runtime)
+    assert cli is not None
+    cfg.sandbox.runtime = "apple-container" if cli == "container" else cli
+    image = f"sbx-tui-stop-smoke-{uuid.uuid4().hex}:test"
+    cfg.sandbox.extra_args = [f"--image-tag={image}"]
+    cfg.validate()
+    monkeypatch.setenv("JJ_USER", "Container Smoke")
+    monkeypatch.setenv("JJ_EMAIL", "smoke@example.invalid")
+    manager = JobManager(jj_repo, cfg)
+    terminal: subprocess.Popen[bytes] | None = None
+    try:
+        # An unsupervised run stops on the first press.
+        branch = "stop/background"
+        run("jj", "bookmark", "create", branch, "-r", "main", cwd=jj_repo)
+        work = workspace_path(jj_repo, branch, None) / "work.txt"
+        spec = LaunchSpec(
+            branch, "bash", mode="background", prompt_text="echo work > work.txt\nsleep 600\n"
+        )
+        manager.start_background(spec, {})
+        assert _until(work.exists, BUILD_DEADLINE), "the run never wrote work.txt"
+        assert "sent SIGINT" in _press_x(manager, branch)
+        assert _finished(manager, branch, 120), "the first x did not stop the run"
+        job = manager.jobs[branch]
+        assert job.status == "interrupted", _diagnostics(job)
+        assert _captured_work(job.summary_path, jj_repo), _diagnostics(job)
+
+        # An interactive bash ignores SIGTERM, so the launcher's stop never
+        # finishes on Docker and is unresolved elsewhere. The third press stops
+        # the container through the runtime, and the launcher captures the work.
+        branch = "stop/external"
+        run("jj", "bookmark", "create", branch, "-r", "main", cwd=jj_repo)
+        work = workspace_path(jj_repo, branch, None) / "work.txt"
+        spec = LaunchSpec(branch, "bash", mode="interactive")
+        job = manager.record_external(spec, build_argv(cfg, jj_repo, spec))
+        primary, secondary = os.openpty()
+        terminal = subprocess.Popen(
+            launchers.resolve_executable(job.argv),
+            stdin=secondary,
+            stdout=secondary,
+            stderr=secondary,
+            cwd=jj_repo,
+            start_new_session=True,
+            preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0),
+            env={**os.environ, "TERM": "xterm"},
+        )
+        os.close(secondary)
+        output = bytearray()
+
+        def drain() -> None:
+            with contextlib.suppress(OSError):
+                while data := os.read(primary, 4096):
+                    output.extend(data)
+
+        threading.Thread(target=drain, daemon=True).start()
+
+        def typed() -> bool:
+            assert terminal is not None
+            if terminal.poll() is not None:
+                pytest.fail(f"session exited early:\n{output.decode(errors='replace')[-4000:]}")
+            if running_by_branch(read_sessions(), jj_repo, [branch], None):
+                os.write(primary, b"echo work > work.txt\n")
+            return work.exists()
+
+        assert _until(typed, BUILD_DEADLINE, 3), "the session never wrote work.txt"
+        monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+        expected = (
+            "session is still stopping"
+            if cli == "docker"
+            else "could not be confirmed; stop it from its terminal"
+        )
+        for _ in range(2):
+            message = _press_x(manager, branch)
+            assert expected in message, message
+            time.sleep(5)
+            assert terminal.poll() is None, "bash ended without the runtime stop"
+        message = _press_x(manager, branch)
+        assert "requested container stop" in message and "record forgotten" in message
+        terminal.wait(timeout=120)
+        records = [r for r in read_sessions() if r.bookmark == branch]
+        # Without a launcher stop request (Podman, Apple container) the launcher
+        # sees only the killed agent and reports a failure; the work is kept.
+        outcome = "interrupted" if cli == "docker" else "failure"
+        assert [(r.running, r.outcome) for r in records] == [(False, outcome)]
+        assert _captured_work(job.summary_path, jj_repo), output.decode(errors="replace")[-4000:]
+    finally:
+        if terminal is not None and terminal.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(terminal.pid, signal.SIGKILL)
+            terminal.wait(timeout=15)
         _cleanup(manager, cli, image)

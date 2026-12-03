@@ -1159,7 +1159,9 @@ class JobManager:
             return f"container stop failed: {exc}"
         return f"requested container stop for {container}"
 
-    def _stop_interactive(self, job: JobRecord, session_id: str, more: int) -> str:
+    def _stop_interactive(
+        self, job: JobRecord, session_id: str, more: int, rec: SessionRecord | None
+    ) -> str:
         result = self._stop_session(session_id)
         if result in ("stopped", "stopping"):
             job.stop_requested = True
@@ -1175,8 +1177,20 @@ class JobManager:
         else:
             detail = "no session to stop yet"
         if not more:
+            # The launcher could not confirm the stop, for example because the
+            # agent ignores SIGTERM: stop the container through the runtime.
+            fallback = ""
+            if result != "stopped":
+                fallback = self._runtime_stop(
+                    job.container_name or (rec.container_name if rec else ""),
+                    job.runtime or (rec.runtime if rec else ""),
+                )
+            if fallback and result == "unresolved":
+                detail = "session stop could not be confirmed"
             self._forget(job.branch)
-            return f"{job.branch}: {detail}; record forgotten"
+            return f"{job.branch}: " + "; ".join(
+                part for part in (detail, fallback, "record forgotten") if part
+            )
         return f"{job.branch}: {detail}; x {more} more time{'s' * (more > 1)} forgets the record"
 
     def _cancel(self, branch: str, sessions: dict[str, SessionRecord]) -> str:
@@ -1201,7 +1215,7 @@ class JobManager:
             and (session_id or job.external or job.run_id)
         ):
             more = len(self.STOP_SIGNALS) - 1 - stage
-            return self._stop_interactive(job, session_id, more)
+            return self._stop_interactive(job, session_id, more, rec)
         if job.mode != "background" or job.pid <= 0:
             if stage == len(self.STOP_SIGNALS) - 1:
                 self._forget(branch)
