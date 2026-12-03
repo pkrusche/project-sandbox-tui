@@ -35,6 +35,7 @@ from project_sandbox_tui.widgets import CycleField
 
 CUSTOM_MODEL = "custom (enter model name)"
 PROVIDER_CHOICES = ("", "none", *FIREWALL_PROVIDERS, "anthropic,openai")
+HISTORY_CHOICES = ("inherit", "temporary", "keep")
 
 
 def _provider_choice(providers: list[str] | tuple[str, ...] | None) -> str:
@@ -125,6 +126,8 @@ class AgentControls(Vertical):
         )
         providers.display = self._show_providers(agent)
         yield providers
+        if self.edit_profile:
+            yield CycleField("history", HISTORY_CHOICES, id="persist-history")
         yield CycleField(
             "model",
             self._model_options(agent, self.defaults.model),
@@ -177,6 +180,7 @@ class AgentControls(Vertical):
             provider_values = allowed if selected else None
         else:
             provider_values = list(custom_providers(self.cfg, self.last, agent))
+        history = self.query_one("#persist-history", CycleField).value if self.edit_profile else ""
         return AgentProfile(
             agent=agent,
             model=model if agent != "bash" or gateway else "",
@@ -185,6 +189,7 @@ class AgentControls(Vertical):
             extra_args=extra_args,
             gateway=gateway,
             providers=provider_values,
+            persist_agent_history=None if history in ("", "inherit") else history == "keep",
         )
 
     def set_profile(self, profile: AgentProfile) -> None:
@@ -201,6 +206,11 @@ class AgentControls(Vertical):
             providers = self.query_one("#providers", CycleField)
             providers.value = _provider_choice(profile.providers)
             providers.display = self._show_providers(profile.agent)
+            if self.edit_profile:
+                history = profile.persist_agent_history
+                self.query_one("#persist-history", CycleField).value = (
+                    "inherit" if history is None else "keep" if history else "temporary"
+                )
             model = self.query_one("#model", CycleField)
             keep = profile.agent != "bash" or self._uses_gateway(profile.agent)
             current = profile.model if keep else ""

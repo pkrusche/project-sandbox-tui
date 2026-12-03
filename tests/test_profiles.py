@@ -229,6 +229,7 @@ def test_profile_editor_save_edit_and_cancel(repo: Path, fake_cfg: Callable[...,
         editor.query_one("#effort", CycleField).value = "high"
         editor.query_one("#fast", CycleField).value = "on"
         editor.query_one("#providers", CycleField).value = "openai"
+        editor.query_one("#persist-history", CycleField).value = "temporary"
         editor.query_one("#extra-args", Input).value = "--new-flag 'unfinished"
         await pilot.press("ctrl+s")
         assert app.screen is editor and not config.project_config_path(repo).exists()
@@ -242,6 +243,7 @@ def test_profile_editor_save_edit_and_cancel(repo: Path, fake_cfg: Callable[...,
             True,
             ["--new-flag", "a b"],
             providers=["openai"],
+            persist_agent_history=False,
         )
         assert app.cfg.profiles == {"Deep review": expected}
         assert config.load(repo).profiles == app.cfg.profiles
