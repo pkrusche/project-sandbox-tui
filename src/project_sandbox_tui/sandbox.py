@@ -17,7 +17,14 @@ from pathlib import Path
 from typing import Any, Literal
 
 from project_sandbox_tui import feedback_transport, security
-from project_sandbox_tui.config import FAST_AGENTS, AgentProfile, Config, ConfigError, ResolvedSetup
+from project_sandbox_tui.config import (
+    FAST_AGENTS,
+    FIREWALL_PROVIDERS,
+    AgentProfile,
+    Config,
+    ConfigError,
+    ResolvedSetup,
+)
 from project_sandbox_tui.vcs import WORKING_COPY, workspace_path
 
 Mode = Literal["interactive", "background"]
@@ -44,10 +51,17 @@ class LaunchSpec:
     persona: str = ""  # persona selection, for display
     provider: str = ""  # provider row of a persona selection, for display
     level: int | None = None  # security level; None = the project default at dispatch
+    providers: tuple[str, ...] = ()
 
     def agent_settings(self) -> AgentProfile:
         return AgentProfile(
-            self.agent, self.model, self.effort, self.fast, list(self.extra_args), self.gateway
+            agent=self.agent,
+            model=self.model,
+            effort=self.effort,
+            fast=self.fast,
+            extra_args=list(self.extra_args),
+            gateway=self.gateway,
+            providers=list(self.providers) or None,
         )
 
     @classmethod
@@ -71,6 +85,7 @@ class LaunchSpec:
             persona=setup.persona,
             provider=setup.provider,
             level=setup.level,
+            providers=setup.providers,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -92,6 +107,7 @@ class LaunchSpec:
             "persona": self.persona,
             "provider": self.provider,
             "level": self.level,
+            "providers": list(self.providers),
         }
 
     @classmethod
@@ -99,6 +115,7 @@ class LaunchSpec:
         timeout = raw.get("timeout", 0)
         if type(timeout) is not int or timeout < 0:
             raise ValueError("invalid timeout")
+        providers = raw.get("providers")
         return cls(
             branch=str(raw.get("branch", "")),
             agent=str(raw.get("agent", "")),
@@ -117,6 +134,9 @@ class LaunchSpec:
             persona=str(raw.get("persona") or ""),
             provider=str(raw.get("provider") or ""),
             level=level if type(level := raw.get("level")) is int and 1 <= level <= 5 else None,
+            providers=tuple(p for p in providers if p in FIREWALL_PROVIDERS)
+            if isinstance(providers, list)
+            else (),
         )
 
     @property

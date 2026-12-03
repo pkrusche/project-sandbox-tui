@@ -354,3 +354,11 @@ def test_gateway_launch_without_agent_proxy_is_an_error(tmp_path: Path) -> None:
     cfg.network.agent_proxy = ""
     with pytest.raises(ConfigError, match="network.agent_proxy"):
         build_argv(cfg, tmp_path, LaunchSpec(branch="b", agent="pi", model="m", gateway=True))
+
+
+def test_saved_provider_settings() -> None:
+    spec = LaunchSpec("feat", "pi", providers=("openai",))
+    doc = spec.to_dict()
+    assert LaunchSpec.from_dict(doc) == spec
+    del doc["providers"]
+    assert not LaunchSpec.from_dict(doc).providers
