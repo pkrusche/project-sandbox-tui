@@ -23,6 +23,23 @@ All notable changes to this project are documented in this file.
 - Claude launches can opt into saved history with
   `sandbox.persist_agent_history` or a profile override.
 
+### Changed
+
+- Run status follows the launcher's recorded outcome. Preparing sessions
+  reserve their bookmark. `x` now asks the launcher to stop a known
+  interactive sandbox session and checks its progress on subsequent presses.
+
+### Fixed
+
+- The first `x` on an unsupervised run sends SIGINT to the launcher process
+  only. With a wrapper such as `uv run project-sandbox` in `sandbox.command`,
+  the signal used to arrive twice and could abort the launcher's workspace
+  capture, losing the run's work.
+- The third `x` on an interactive or external session stops its container
+  through the runtime when the launcher has not confirmed the stop. An
+  interactive `bash` session ignores the launcher's SIGTERM and used to keep
+  running after its record was forgotten.
+
 ## [0.4.0] - 2026-11-24
 
 ### Added

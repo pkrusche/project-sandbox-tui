@@ -45,8 +45,9 @@ Tests cover units, Textual Pilot interactions and pseudo-terminal sessions.
 ## Real container smoke test
 
 The opt-in suite runs credential-free Bash sessions through a real container
-runtime and verifies job lifecycle, workspace skills, isolated commit summaries
-and gateway egress. The gateway case also needs a configured egress sidecar.
+runtime and verifies job lifecycle, workspace skills, isolated commit summaries,
+stopping runs with `x`, and gateway egress. The gateway case also needs a
+configured egress sidecar.
 
 Install `project-sandbox` ≥ 0.5.0 and jj ≥ 0.46, then start Docker, Podman or
 Apple Containers before running:
@@ -64,6 +65,12 @@ launcher. Pass pytest options after `--`.
 For a runtime with restricted file sharing, provide a disposable, accessible
 `--basetemp` outside any checkout. Pytest clears this directory. The smoke
 suite retains logs there and cleans up its containers and uniquely tagged image.
+
+On macOS with a Podman machine, the tests' isolated `XDG_RUNTIME_DIR` hides the
+machine's socket. Set `CONTAINER_HOST` to the socket that
+`podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}'`
+prints, and pass a short `--basetemp` such as one under
+`~/.cache/project-sandbox-tui/`.
 
 In GitHub Actions, manually run **CI** with **container_smoke** enabled to run
 the Docker smoke on Python 3.12. This does not add container builds to normal

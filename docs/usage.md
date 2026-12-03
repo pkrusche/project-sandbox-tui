@@ -109,7 +109,7 @@ to review or the comparison is unavailable. Counts follow the saved marks from
 | `:` · `\` | [Command line](#command-line) (`:!cmd` runs a shell command) · [leader key](#leader-key) |
 | `i` · `r` | [Interactive session](sessions.md#interactive-sessions) · run or queue a background prompt with optional timeout; `@` uses the current checkout, main requires a new bookmark |
 | `I` | [Host agent](sessions.md#host-agent-sessions) in each selected workspace, creating missing ones; uses `ui.terminal` |
-| `x` | [Cancel a run](sessions.md#one-sandbox-per-bookmark) or running [tasks](#tasks): repeat to cancel harder, a third time to forget a run; clears a finished status at once; asks first before signalling several |
+| `x` | [Stop a sandbox run](sessions.md#one-sandbox-per-bookmark) or cancel running [tasks](#tasks). Press again to escalate an unsupervised run or check an interactive stop. The third press forgets the record. Clears a finished status at once. |
 | `l` / `enter` | [Logs](#log-viewer) and the latest task output, or run details while a bookmark has neither |
 | `P` | Last run details (agent, times, IDs, log, command line), history, recent tasks and the interactive command |
 | `O` | [Op history](#op-history): every prompt, session, merge and rebase as a graph |

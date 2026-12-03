@@ -5,6 +5,9 @@
 Bookmark sessions use separate jj workspaces.
 A workspace is busy while any TUI instance or project-sandbox session uses it,
 including sessions started from a shell.
+The bookmark is reserved as soon as the launcher accepts the session,
+including during image preparation. The list and run detail show the
+`preparing`, `stopping` and `finalizing` phases when the launcher reports them.
 
 `o`, `I`, `i`, `r` and agent actions create a missing workspace at
 project-sandbox's location before starting, on a new change on top of the
@@ -35,11 +38,15 @@ Background jobs survive quitting; restarting re-adopts them and announces any
 that finished. Quitting (`q` or `ctrl+q`) while jobs or sessions are running
 asks for confirmation; `y` quits, and `ctrl+q` again over the dialog also quits.
 
-`x` cancels a run in three steps, one per press:
+`x` cancels an unsupervised run in three steps, one per press:
 
-1. SIGINT, so project-sandbox can commit work and close its session.
-2. SIGTERM, if the run is still going.
-3. SIGKILL plus runtime `stop`; the TUI forgets the record.
+1. SIGINT to the launcher process only, so project-sandbox can commit work and
+   close its session. A wrapper in `sandbox.command`, such as `uv run`, must
+   forward it.
+2. SIGTERM to the launcher's process group, if the run is still going.
+3. SIGKILL and `project-sandbox sessions stop` for the known session ID. If
+   the launcher cannot confirm the stop, the TUI asks the runtime to stop
+   the known container. The TUI forgets the record.
 
 On a finished run, `x` clears the status at once. Presses within a second count
 once. When the first press would signal several selected runs, sbx-tui lists
@@ -50,9 +57,11 @@ presses escalate. The [bookmark history](usage.md#bookmark-history) keeps cleare
 Each bookmark has one current job record. When a new run replaces it or `x`
 clears it, the old record moves to the bookmark's job history in the
 [state directory](configuration.md#state-directory), the last 50 per
-bookmark. Those records keep the session id, container name, argv, exit code
-and end time, to match a run with project-sandbox's session records and the
-jj op log.
+bookmark. They keep the session ID, container name, command, exit code and
+end time. Launcher summaries can distinguish failure from a timeout or
+interruption even when the exit codes coincide. The run detail and history
+show the reported failure stage when available.
+
 
 ## Kept workspaces
 
@@ -100,13 +109,14 @@ until the agent exits; multiplexer modes fall back to inline outside that multip
 | `custom` | `ui.terminal_command`; see [command placeholders](configuration.md#settings-reference) |
 
 Multiplexers are detected through `$TMUX`, `$ZELLIJ` and `$STY`. External sessions
-show `interactive (ext)` and return immediately; stop them in the agent window
-(`x` cannot signal them). Failed launches leave the window open until Enter.
-
-If an exited agent's row stays busy, press `x` three times to forget its TUI
-record, then `i` to restart. Interactive records are forgotten without sending a
-signal. Launches that fail before writing a session record may stay busy for 10
-minutes unless cleared.
+show `interactive (ext)` and return immediately. For a known sandbox session,
+`x` asks the launcher to stop it and reports whether the stop was confirmed or
+is still in progress. Press `x` again to check progress. If the launcher cannot
+confirm the stop, stop the session from its terminal. A third press forgets
+the TUI record. If the stop is still not confirmed then, for example because
+the agent ignores SIGTERM as an interactive `bash` does, the third press also
+asks the runtime to stop the session's container. Launches that fail before publishing a record may stay busy
+for 10 minutes unless cleared. Failed launches leave the window open until Enter.
 
 Claude transcripts and project memory are temporary by default. Set
 `sandbox.persist_agent_history = true` to keep them between sessions. A

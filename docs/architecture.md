@@ -35,8 +35,9 @@ require a `.jj/` directory.
 
 `sandbox.py` maps [configuration](configuration.md) to `--flag=value` arguments,
 preventing leading `-` characters from becoming options. Bookmark launches add
-`--branch`; background launches add `--prompt-text`, `--log`, `--json-summary`
-and optional `--timeout`.
+`--branch`. Sandbox runs request `--json-summary` and pass their run ID as
+`--caller-id` when supported. Background launches also add `--prompt-text`,
+`--log` and optional `--timeout`.
 
 Launch forms resolve the selected persona and provider, named profile, or Custom
 controls into a `LaunchSpec`. Queue and job records store the resolved agent,
@@ -50,16 +51,20 @@ default. Per-run extra arguments follow `sandbox.extra_args`.
    `JobManager.prepare` creates a missing workspace and deploys
    [workspace skills](configuration.md#workspace-skills); a configured skill that
    cannot be deployed stops the launch. Project-sandbox records in
-   `$XDG_STATE_HOME/project-sandbox/sessions/` lack branch names; match
-   `workspace_path` using its slug rule
-   (`/` → `-`, plus sha256[:6]).
+   `$XDG_STATE_HOME/project-sandbox/sessions/` match by caller ID, then by
+   workspace path for legacy records. A preparing session with no workspace
+   path reserves its bookmark by project path and bookmark name.
 2. **Spawn:** detach with `start_new_session=True`, capture output and write a
    job record under a repository lock.
-3. **Poll:** every `refresh_seconds`, finalise dead processes using the summary's
-   exit code, then the child's, else `orphaned`. A summary never closes
-   a live process.
+3. **Poll:** every `refresh_seconds`, finalize exited runs using the launcher
+   outcome when available. Legacy summaries fall back to the effective exit
+   code. Persist bounded findings from version 2 summaries with the run.
 4. **Notify:** claim `notified` atomically so only one instance announces completion.
 5. **Restart:** adopt live processes; finalise dead ones.
+
+The `x` worker sends signals to owned runs and runs `sessions stop` for known
+interactive sessions and after a hard kill. The worker reports the result to
+the interface and can request a runtime stop after an unresolved hard kill.
 
 Detached jobs, host tasks and helpers (notifications, editors, terminal launchers
 and container stop commands) get daemon waiters at launch, so their children are
