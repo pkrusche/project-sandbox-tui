@@ -42,7 +42,12 @@ from project_sandbox_tui.config import (
     resolve_selection,
     unproxied_gateway,
 )
-from project_sandbox_tui.sandbox import history_arg, runtime_cli
+from project_sandbox_tui.sandbox import (
+    colima_profile,
+    history_arg,
+    runtime_cli,
+    runtime_command,
+)
 from project_sandbox_tui.vcs import Branch, VcsError, detect, main_branch
 
 # The jj release CI tests against; older ones may lack template keywords or flags.
@@ -194,6 +199,8 @@ def check_project_sandbox(cfg: Config, runner: Runner) -> Check:
 def check_runtime(cfg: Config, runner: Runner, which: Callable[[str], str | None]) -> Check:
     """The runtime project-sandbox would pick, and whether it answers."""
     requested = cfg.sandbox.runtime
+    if requested == "colima":
+        return _check_colima(cfg, runner, which)
     cli = runtime_cli(requested, which)
     if cli is None and requested != "auto":
         return Check(
@@ -220,6 +227,34 @@ def check_runtime(cfg: Config, runner: Runner, which: Callable[[str], str | None
             "container runtime", "fail", f"`{' '.join(probe)}` failed: {_last_line(out)}", hint
         )
     return Check("container runtime", "ok", f"{cli} is running")
+
+
+def _check_colima(cfg: Config, runner: Runner, which: Callable[[str], str | None]) -> Check:
+    """The Docker engine of the Colima profile that ``sandbox.extra_args`` selects."""
+    profile = colima_profile(cfg.sandbox.extra_args)
+    command = runtime_command("colima", args=cfg.sandbox.extra_args)
+    if command is None:
+        return Check("container runtime", "fail", f"invalid Colima profile name {profile!r}")
+    if which("docker") is None:
+        return Check(
+            "container runtime",
+            "fail",
+            "docker not found on PATH (sandbox.runtime = 'colima' uses the Docker CLI)",
+            "install the Docker CLI",
+        )
+    probe = [*command, "info"]
+    try:
+        code, out = runner(probe, 60)
+    except OSError:
+        return Check("container runtime", "fail", "docker could not be run")
+    if code != 0:
+        return Check(
+            "container runtime",
+            "fail",
+            f"`{' '.join(probe)}` failed: {_last_line(out)}",
+            f"colima start --profile {profile}",
+        )
+    return Check("container runtime", "ok", f"Colima profile {profile!r} is running")
 
 
 def _check_workflow_files(cfg: Config, repo: Path) -> list[Check]:

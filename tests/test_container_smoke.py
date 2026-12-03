@@ -33,7 +33,7 @@ from project_sandbox_tui.sandbox import (
     build_argv,
     read_sessions,
     running_by_branch,
-    runtime_cli,
+    runtime_command,
 )
 from project_sandbox_tui.vcs import JjBackend, workspace_path
 from project_sandbox_tui.workspace_skills import WorkspacePreparer
@@ -84,18 +84,27 @@ def _wait(
         time.sleep(0.2)
 
 
-def _runtime(cli: str, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([cli, *args], capture_output=True, text=True, timeout=30)
+def _runtime(cli: list[str], *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([*cli, *args], capture_output=True, text=True, timeout=30)
 
 
-def _running_containers(cli: str) -> set[str]:
-    args = ("list", "--quiet") if cli == "container" else ("ps", "--format", "{{.Names}}")
+def _resolve_runtime(cfg: Config) -> list[str]:
+    """The runtime CLI prefix; pins an ``auto`` runtime to the one it resolves to."""
+    cli = runtime_command(cfg.sandbox.runtime, args=cfg.sandbox.extra_args)
+    assert cli is not None
+    if cfg.sandbox.runtime != "colima":  # Colima addresses its engine through docker
+        cfg.sandbox.runtime = "apple-container" if cli[0] == "container" else cli[0]
+    return cli
+
+
+def _running_containers(cli: list[str]) -> set[str]:
+    args = ("list", "--quiet") if cli[0] == "container" else ("ps", "--format", "{{.Names}}")
     result = _runtime(cli, *args)
     assert result.returncode == 0, result.stderr
     return set(result.stdout.splitlines())
 
 
-def _check_finished(manager: JobManager, cli: str, code: int, status: str) -> JobRecord:
+def _check_finished(manager: JobManager, cli: list[str], code: int, status: str) -> JobRecord:
     job = _wait(manager, lambda: not manager.jobs[BRANCH].running, 180)
     detail = _diagnostics(job)
     assert (job.exit_code, job.status) == (code, status), detail
@@ -116,7 +125,7 @@ def _check_finished(manager: JobManager, cli: str, code: int, status: str) -> Jo
     return job
 
 
-def _cleanup(manager: JobManager, cli: str, image: str) -> None:
+def _cleanup(manager: JobManager, cli: list[str], image: str) -> None:
     # Only our child processes, isolated session records, and unique image tag.
     # Never prune a runtime or act on the user's global session records.
     for proc in manager._procs.values():
@@ -136,7 +145,7 @@ def _cleanup(manager: JobManager, cli: str, image: str) -> None:
         ):
             continue
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-            if cli == "container":
+            if cli[0] == "container":
                 _runtime(cli, "stop", record.container_name)
                 _runtime(cli, "rm", record.container_name)
             else:
@@ -164,9 +173,7 @@ def test_real_bash_container_lifecycle(
         doctor.check_runtime(cfg, doctor.run, shutil.which),
     ):
         assert check.status == "ok", check.render()
-    cli = runtime_cli(cfg.sandbox.runtime)
-    assert cli is not None
-    cfg.sandbox.runtime = "apple-container" if cli == "container" else cli
+    cli = _resolve_runtime(cfg)
     image = f"sbx-tui-smoke-{uuid.uuid4().hex}:test"
     cfg.sandbox.extra_args = [f"--image-tag={image}"]
     monkeypatch.setenv("JJ_USER", "Container Smoke")
@@ -304,9 +311,7 @@ def test_real_commit_summary_mount_boundary(
     )
     errors = [check.render() for check in prerequisites if check.status != "ok"]
     assert not errors, "\n".join(errors)
-    cli = runtime_cli(cfg.sandbox.runtime)
-    assert cli is not None
-    cfg.sandbox.runtime = "apple-container" if cli == "container" else cli
+    cli = _resolve_runtime(cfg)
 
     backend = JjBackend(repo)
     commits = backend.review_commits("main", "feature/x")
@@ -383,7 +388,7 @@ PYTHON
     finally:
         for record in read_sessions():
             if Path(record.project_path).is_relative_to(scratch) and record.container_name:
-                if cli == "container":
+                if cli[0] == "container":
                     _runtime(cli, "stop", record.container_name)
                     _runtime(cli, "rm", record.container_name)
                 else:
@@ -433,9 +438,7 @@ def test_real_gateway_at_level_3(
         doctor.check_runtime(cfg, doctor.run, shutil.which),
     ):
         assert check.status == "ok", check.render()
-    cli = runtime_cli(cfg.sandbox.runtime)
-    assert cli is not None
-    cfg.sandbox.runtime = "apple-container" if cli == "container" else cli
+    cli = _resolve_runtime(cfg)
     image = f"sbx-tui-gateway-smoke-{uuid.uuid4().hex}:test"
     cfg.sandbox.extra_args = [f"--image-tag={image}"]
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _FakeGateway)
@@ -522,9 +525,7 @@ def test_real_stop_with_x(
         doctor.check_runtime(cfg, doctor.run, shutil.which),
     ):
         assert check.status == "ok", check.render()
-    cli = runtime_cli(cfg.sandbox.runtime)
-    assert cli is not None
-    cfg.sandbox.runtime = "apple-container" if cli == "container" else cli
+    cli = _resolve_runtime(cfg)
     image = f"sbx-tui-stop-smoke-{uuid.uuid4().hex}:test"
     cfg.sandbox.extra_args = [f"--image-tag={image}"]
     cfg.validate()
@@ -549,7 +550,7 @@ def test_real_stop_with_x(
         assert _captured_work(job.summary_path, jj_repo), _diagnostics(job)
 
         # An interactive bash ignores SIGTERM, so the launcher's stop never
-        # finishes on Docker and is unresolved elsewhere. The third press stops
+        # finishes on Docker or Colima and is unresolved elsewhere. The third press stops
         # the container through the runtime, and the launcher captures the work.
         branch = "stop/external"
         run("jj", "bookmark", "create", branch, "-r", "main", cwd=jj_repo)
@@ -587,9 +588,11 @@ def test_real_stop_with_x(
 
         assert _until(typed, BUILD_DEADLINE, 3), "the session never wrote work.txt"
         monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+        # project-sandbox 0.5.0 confirms launcher stops on Docker and Colima only.
+        confirms = cfg.sandbox.runtime in ("docker", "colima")
         expected = (
             "session is still stopping"
-            if cli == "docker"
+            if confirms
             else "could not be confirmed; stop it from its terminal"
         )
         for _ in range(2):
@@ -603,7 +606,7 @@ def test_real_stop_with_x(
         records = [r for r in read_sessions() if r.bookmark == branch]
         # Without a launcher stop request (Podman, Apple container) the launcher
         # sees only the killed agent and reports a failure; the work is kept.
-        outcome = "interrupted" if cli == "docker" else "failure"
+        outcome = "interrupted" if confirms else "failure"
         assert [(r.running, r.outcome) for r in records] == [(False, outcome)]
         assert _captured_work(job.summary_path, jj_repo), output.decode(errors="replace")[-4000:]
     finally:

@@ -169,7 +169,9 @@ API-only flag (`--egress=sidecar` or, with `security.egress = "firewall"`,
 the egress backend with both fixes. Corporate proxy and CA settings still apply.
 The launch uses the configured runtime, resources, credentials, and
 background timeout. Commit summaries always enable run feedback. Shared and
-profile `extra_args` can override `--memory`, `--cpus`, or `--shm-size`.
+profile `extra_args` can override `--memory`, `--cpus`, or `--shm-size`, and
+can select a Colima profile with `--colima-profile` when `sandbox.runtime` is
+`colima`.
 Other extra arguments are rejected, except a shared `--dry-run` that previews
 the summary run; a profile with a network or VCS flag such as `--allow-github` is
 reported as widening commit review access. Move those options into profiles used for ordinary launches

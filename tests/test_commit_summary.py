@@ -26,6 +26,42 @@ def test_isolated_launch_rejects_extra_options(tmp_path: Path, scope: str, argum
         summary.resolve_launch(cfg, tmp_path)
 
 
+@pytest.mark.parametrize("scope", ["shared", "profile"])
+@pytest.mark.parametrize("args", [["--colima-profile=work"], ["--colima-profile", "work"]])
+def test_isolated_launch_keeps_the_colima_profile(
+    tmp_path: Path, scope: str, args: list[str]
+) -> None:
+    cfg = Config()
+    cfg.sandbox.runtime = "colima"
+    cfg.security.egress = "firewall"
+    cfg.commit_review.profile = "review"
+    cfg.profiles["review"] = AgentProfile(agent="codex")
+    target = cfg.sandbox.extra_args if scope == "shared" else cfg.profiles["review"].extra_args
+    target.extend(args)
+    argv = summary_argv(cfg, tmp_path)
+    assert "--runtime=colima" in argv and "--colima-profile=work" in argv
+
+
+@pytest.mark.parametrize(
+    ("runtime", "args", "message"),
+    [
+        ("colima", ["--colima-profile=-x"], "invalid value for --colima-profile"),
+        ("colima", ["--colima-profile=a/b"], "invalid value for --colima-profile"),
+        ("colima", ["--colima-profile"], "invalid value for --colima-profile"),
+        ("docker", ["--colima-profile=work"], 'needs sandbox.runtime = "colima"'),
+    ],
+)
+def test_isolated_launch_rejects_a_bad_colima_profile(
+    tmp_path: Path, runtime: str, args: list[str], message: str
+) -> None:
+    cfg = Config()
+    cfg.sandbox.runtime = runtime
+    cfg.security.egress = "firewall"
+    cfg.sandbox.extra_args.extend(args)
+    with pytest.raises(ConfigError, match=message):
+        summary.resolve_launch(cfg, tmp_path)
+
+
 @pytest.mark.parametrize(
     "command",
     [

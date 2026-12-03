@@ -40,7 +40,14 @@ All notable changes to this project are documented in this file.
 - The third `x` on an interactive or external session stops its container
   through the runtime when the launcher has not confirmed the stop. An
   interactive `bash` session ignores the launcher's SIGTERM and used to keep
-  running after its record was forgotten.
+  running after its record was forgotten. With `runtime = "colima"`, the stop
+  targets the Colima profile's Docker context instead of asking you to stop the
+  container yourself.
+- `sbx-tui doctor` checks that the Colima profile selected for
+  `runtime = "colima"` answers, instead of warning that it cannot verify it.
+- Commit review accepts `--colima-profile` in shared and profile `extra_args`,
+  so it runs on the same Colima profile as other launches instead of refusing
+  to start.
 
 ## [0.4.0] - 2026-11-24
 

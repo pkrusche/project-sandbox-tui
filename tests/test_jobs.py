@@ -1139,6 +1139,123 @@ def test_final_external_press_falls_back_to_runtime_stop(
         spawn.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("context", "argv", "expected"),
+    [
+        # The context the launcher recorded wins over the launch arguments.
+        ("colima-work", ["project-sandbox", "--colima-profile=other"], "colima-work"),
+        ("colima", [], "colima"),
+        # Without a recorded context, the launched profile, then the launcher's default.
+        ("", ["uv", "run", "--", "project-sandbox", "--colima-profile", "work"], "colima-work"),
+        ("", ["project-sandbox", "--colima-profile=default"], "colima"),
+        ("", ["project-sandbox", "--runtime=colima"], "colima-project-sandbox"),
+    ],
+)
+def test_final_press_stops_a_colima_container_through_its_profile_context(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    context: str,
+    argv: list[str],
+    expected: str,
+) -> None:
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    jobs = JobManager(tmp_path, Config())
+    monkeypatch.setattr(jobs, "_stop_session", Mock(return_value="stopping"))
+    jobs.save(
+        JobRecord(
+            "topic",
+            LaunchSpec("topic", "bash"),
+            0,
+            "2026-01-01T00:00:00Z",
+            argv=argv,
+            external=True,
+            session_id="abc",
+            container_name="sandbox-container",
+            runtime="colima",
+            runtime_context=context,
+        )
+    )
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    for _ in range(3):
+        message = jobs.cancel("topic", {})
+    assert "requested container stop for sandbox-container" in message
+    assert spawn.call_args.args[0] == [
+        "docker",
+        "--context",
+        expected,
+        "stop",
+        "sandbox-container",
+    ]
+
+
+def test_session_record_context_reaches_the_colima_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from project_sandbox_tui.sandbox import SessionRecord
+
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    jobs = JobManager(tmp_path, Config())
+    monkeypatch.setattr(jobs, "_stop_session", Mock(return_value="unresolved"))
+    jobs.save(JobRecord("topic", LaunchSpec("topic", "bash"), 0, "", external=True))
+    rec = SessionRecord(
+        "abc",
+        "ctr",
+        str(tmp_path),
+        "",
+        "bash",
+        "running",
+        None,
+        "",
+        runtime="colima",
+        runtime_context="colima-work",
+    )
+    jobs.refresh({"topic": rec}, external_grace_s=0)
+    reloaded = JobManager(tmp_path, Config())
+    reloaded.load()
+    assert reloaded.jobs["topic"].runtime_context == "colima-work"
+    monkeypatch.setattr(reloaded, "_stop_session", Mock(return_value="unresolved"))
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    for _ in range(3):
+        reloaded.cancel("topic", {"topic": rec})
+    assert spawn.call_args.args[0] == ["docker", "--context", "colima-work", "stop", "ctr"]
+
+
+@pytest.mark.parametrize("context", ["-H=tcp://evil", "desktop-linux", "colima-", "colima-a/b"])
+def test_colima_fallback_refuses_a_foreign_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, context: str
+) -> None:
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    jobs = JobManager(tmp_path, Config())
+    monkeypatch.setattr(jobs, "_stop_session", Mock(return_value="unresolved"))
+    jobs.save(
+        JobRecord(
+            "topic",
+            LaunchSpec("topic", "bash"),
+            0,
+            "",
+            external=True,
+            session_id="abc",
+            container_name="ctr",
+            runtime="colima",
+            runtime_context=context,
+        )
+    )
+    spawn = Mock()
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    for _ in range(3):
+        message = jobs.cancel("topic", {})
+    spawn.assert_not_called()
+    assert "check container ctr in colima" in message
+
+
 @pytest.mark.parametrize("outcome", ["stopped", "unresolved"])
 def test_hard_cancel_requests_launcher_stop_before_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str

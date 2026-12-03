@@ -26,7 +26,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
     group.addoption(
         "--container-runtime",
-        choices=("auto", "docker", "podman", "apple-container"),
+        choices=("auto", "docker", "podman", "apple-container", "colima"),
         default="auto",
         help="Runtime for --container-smoke (default: auto)",
     )

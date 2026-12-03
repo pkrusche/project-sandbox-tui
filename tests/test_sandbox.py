@@ -278,6 +278,14 @@ def test_session_reader_skips_corruption_and_normalizes_invalid_pids(tmp_path: P
     assert all(r.status == "orphaned" and r.pid is None for r in records)
 
 
+def test_session_reader_keeps_the_recorded_runtime_context(tmp_path: Path) -> None:
+    record = {"runtime": "colima", "runtime_context": "colima-work", "container_name": "c"}
+    (tmp_path / "s.json").write_text(json.dumps(record))
+    (tmp_path / "t.json").write_text(json.dumps({"runtime": "docker", "runtime_context": None}))
+    contexts = {r.session_id: r.runtime_context for r in read_sessions(tmp_path)}
+    assert contexts == {"s": "colima-work", "t": ""}
+
+
 def test_sessions_match_custom_workspace_paths_through_symlinks(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -315,6 +323,31 @@ def test_runtime_auto_selection(
 
 def test_fallback_stop_cannot_target_an_unrelated_runtime() -> None:
     assert sandbox.runtime_cli("chroot", which=lambda cli: f"/bin/{cli}") is None
+    assert sandbox.runtime_command("chroot", which=lambda cli: f"/bin/{cli}") is None
+
+
+@pytest.mark.parametrize(
+    ("args", "profile"),
+    [
+        ([], "project-sandbox"),
+        (["--colima-profile", "a", "--colima-profile=b"], "b"),
+        (["--colima-profile=a", "--", "--colima-profile", "c"], "c"),
+        (["--colima-profile"], "project-sandbox"),
+    ],
+)
+def test_colima_profile_from_launcher_arguments(args: list[str], profile: str) -> None:
+    assert sandbox.colima_profile(args) == profile
+
+
+def test_colima_runtime_command_binds_the_profile_context() -> None:
+    assert sandbox.runtime_command("colima") == ["docker", "--context", "colima-project-sandbox"]
+    assert sandbox.runtime_command("colima", args=["--colima-profile=default"]) == [
+        "docker",
+        "--context",
+        "colima",
+    ]
+    assert sandbox.runtime_command("colima", args=["--colima-profile=-x"]) is None
+    assert sandbox.runtime_command("docker") == ["docker"]
 
 
 def _gateway_argv(tmp_path: Path, agent: str, model: str, *, gateway: bool) -> list[str]:

@@ -9,14 +9,17 @@
 #
 # Checks jj, project-sandbox and the runtime before starting pytest. Detection
 # picks the first runtime that answers: Apple container (macOS only), then
-# docker, then podman. For Apple container, unless --basetemp is given, test
-# state goes to a fresh ~/.cache/project-sandbox-tui/container-smoke.* directory:
-# its build VM cannot read macOS's per-user temp directory, and commit summary
-# inputs must live outside any repository.
+# docker, then podman. Colima runs only when named (--runtime colima): the
+# launcher's native mode with its default project-sandbox profile, addressed
+# through the colima-project-sandbox Docker context. For Apple container,
+# unless --basetemp is given, test state goes to a fresh
+# ~/.cache/project-sandbox-tui/container-smoke.* directory: its build VM cannot
+# read macOS's per-user temp directory, and commit summary inputs must live
+# outside any repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,15s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,18s/^# \{0,1\}//p' "$0"; }
 die() { printf 'e2e-test: %s\n' "$*" >&2; exit 1; }
 info() { printf 'e2e-test: %s\n' "$*" >&2; }
 
@@ -37,8 +40,8 @@ while (($#)); do
     esac
 done
 case $runtime in
-    auto | docker | podman | apple-container) ;;
-    *) die "unknown runtime '$runtime' (auto, docker, podman or apple-container)" ;;
+    auto | docker | podman | apple-container | colima) ;;
+    *) die "unknown runtime '$runtime' (auto, docker, podman, apple-container or colima)" ;;
 esac
 
 # Minimums and the pin come from their single sources, so update-pins.py keeps them current.
@@ -91,13 +94,16 @@ at_least "$ps_found" "$min_ps" \
 info "project-sandbox $ps_found (${command:-project-sandbox})"
 
 # Container runtime: an explicit choice must answer; auto takes the first that does.
-runtime_cli() { if [[ $1 == apple-container ]]; then echo container; else echo "$1"; fi; }
+runtime_cli() {
+    case $1 in apple-container) echo container ;; colima) echo docker ;; *) echo "$1" ;; esac
+}
 probe() {
     local cli
     cli=$(runtime_cli "$1")
-    command -v "$cli" >/dev/null || { echo "not on PATH"; return 1; }
+    command -v "$cli" >/dev/null || { echo "$cli not on PATH"; return 1; }
     local -a check=("$cli" info)
     [[ $cli == container ]] && check=(container system status)
+    [[ $1 == colima ]] && check=(docker --context colima-project-sandbox info)
     local out
     out=$("${check[@]}" 2>&1) && return 0
     echo "'${check[*]}' failed: $(tail -n 1 <<<"$out")"

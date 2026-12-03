@@ -133,6 +133,23 @@ def test_runtime_checks() -> None:
     assert stopped.hint == "container system start"
 
 
+def test_colima_runtime_check_probes_the_profile_context() -> None:
+    cfg = Config()
+    cfg.sandbox.runtime = "colima"
+    up = runner({"docker --context colima-project-sandbox info": (0, "ok")})
+    check = doctor.check_runtime(cfg, up, which=lambda c: f"/bin/{c}")
+    assert check.status == "ok" and "'project-sandbox'" in check.detail
+    cfg.sandbox.extra_args = ["--colima-profile=work"]
+    down = doctor.check_runtime(
+        cfg,
+        runner({"docker --context colima-work info": (1, "Cannot connect")}),
+        which=lambda c: f"/bin/{c}",
+    )
+    assert down.status == "fail" and down.hint == "colima start --profile work"
+    missing = doctor.check_runtime(cfg, up, which=lambda c: None)
+    assert missing.status == "fail" and "docker not found" in missing.detail
+
+
 def test_outside_a_repository_and_main(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

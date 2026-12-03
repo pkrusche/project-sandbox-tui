@@ -129,8 +129,12 @@ is still in progress. Press `x` again to check progress. If the launcher cannot
 confirm the stop, stop the session from its terminal. A third press forgets
 the TUI record. If the stop is still not confirmed then, for example because
 the agent ignores SIGTERM as an interactive `bash` does, the third press also
-asks the runtime to stop the session's container. Launches that fail before publishing a record may stay busy
-for 10 minutes unless cleared. Failed launches leave the window open until Enter.
+asks the runtime to stop the session's container. With `runtime = "colima"`,
+it stops the container with the Docker CLI bound to the Colima profile's
+context: the one the launcher recorded, else the one `--colima-profile` in
+the launch arguments selects (`colima-project-sandbox` by default). Launches
+that fail before publishing a record may stay busy for 10 minutes unless
+cleared. Failed launches leave the window open until Enter.
 
 Claude transcripts and project memory are temporary by default. Set
 `sandbox.persist_agent_history = true` to keep them between sessions. A

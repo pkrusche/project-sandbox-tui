@@ -20,17 +20,20 @@ from pathlib import Path
 from project_sandbox_tui import capabilities, catalogue, feedback, feedback_transport, security
 from project_sandbox_tui.config import Config, ConfigError, Project, Security
 from project_sandbox_tui.jobs import TIMEOUT_EXIT
-from project_sandbox_tui.sandbox import LaunchSpec, RunPaths, build_argv
+from project_sandbox_tui.sandbox import COLIMA_PROFILE_PATTERN, LaunchSpec, RunPaths, build_argv
 from project_sandbox_tui.vcs import WORKING_COPY, JjBackend, ReviewCommit
 
 INPUT = "/run/sbx-review"
 LEVEL = 3  # pinned: agent API only, whatever the project's level and network settings
 IMAGE = "python:3.12-slim"
 IMAGE_TAG = "sbx-tui-commit-summary:latest"
-RESOURCES = {
+# Extra arguments commit review keeps: resource overrides, and the Colima profile,
+# which picks the engine that runs the container but not what it can reach.
+ALLOWED_OPTIONS = {
     "--memory": r"[1-9][0-9]*[bBkKmMgG]?",
     "--cpus": r"[1-9][0-9]*",
     "--shm-size": r"[1-9][0-9]*[bBkKmMgG]",
+    "--colima-profile": COLIMA_PROFILE_PATTERN,
 }
 REPORT_COMMAND = (
     f"python3 {feedback.SANDBOX_ROOT}/sbx-report finish --outcome success "
@@ -64,8 +67,8 @@ class SummaryError(ValueError):
     """The sandbox did not produce usable review feedback."""
 
 
-def _resource_args(args: Sequence[str], where: str) -> list[str]:
-    """Permit only literal resource overrides, including the separated-value syntax."""
+def _allowed_args(args: Sequence[str], where: str) -> list[str]:
+    """Permit only literal allowed options, including the separated-value syntax."""
     tokens = iter(args)
     result = []
     for token in tokens:
@@ -75,13 +78,13 @@ def _resource_args(args: Sequence[str], where: str) -> list[str]:
                 f"{where} option {flag!r} widens commit review access; "
                 "commit review always runs with API-only egress"
             )
-        if flag not in RESOURCES:
+        if flag not in ALLOWED_OPTIONS:
             raise ConfigError(
                 f"{where} option {flag!r} is incompatible with isolated commit review"
             )
         if not equals:
             value = next(tokens, "")
-        if not re.fullmatch(RESOURCES[flag], value):
+        if not re.fullmatch(ALLOWED_OPTIONS[flag], value):
             raise ConfigError(f"{where} has an invalid value for {flag}")
         result.append(f"{flag}={value}")
     return result
@@ -95,10 +98,14 @@ def resolve_launch(cfg: Config, repo: Path) -> tuple[Config, LaunchSpec]:
     empty workspace has no repository metadata, so no --vcs-access is needed.
     """
     name, profile = cfg.commit_summary_profile()
-    shared = _resource_args(
+    shared = _allowed_args(
         [arg for arg in cfg.sandbox.extra_args if arg != "--dry-run"], "sandbox.extra_args"
     )
-    extra = _resource_args(profile.extra_args, f"profile {name!r}")
+    extra = _allowed_args(profile.extra_args, f"profile {name!r}")
+    if cfg.sandbox.runtime != "colima" and any(
+        arg.startswith("--colima-profile=") for arg in (*shared, *extra)
+    ):
+        raise ConfigError('--colima-profile in extra_args needs sandbox.runtime = "colima"')
     # Project Dockerfiles and generated builds can copy the live source into the image.
     # Use an independent image and forward only typed settings and resource overrides.
     command = cfg.sandbox_command()

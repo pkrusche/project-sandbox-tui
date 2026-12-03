@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -396,6 +397,7 @@ class SessionRecord:
     phase: str = ""
     bookmark: str = ""
     outcome: str = ""
+    runtime_context: str = ""  # Docker context the launcher bound, e.g. Colima's
 
     @property
     def running(self) -> bool:
@@ -441,6 +443,7 @@ def read_sessions(directory: Path | None = None) -> list[SessionRecord]:
                 phase=safe_session_text(raw.get("phase")),
                 bookmark=raw["bookmark"] if isinstance(raw.get("bookmark"), str) else "",
                 outcome=safe_session_text(raw.get("outcome")),
+                runtime_context=safe_session_text(raw.get("runtime_context")),
             )
         )
     return records
@@ -500,3 +503,59 @@ def runtime_cli(runtime: str, which: Callable[[str], str | None] | None = None) 
         if which(candidate):
             return candidate
     return None
+
+
+# project-sandbox's profile for `--runtime colima` without `--colima-profile`.
+COLIMA_DEFAULT_PROFILE = "project-sandbox"
+# The launcher's pattern for profile names, which are directory and context names.
+COLIMA_PROFILE_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}"
+
+
+def colima_profile(args: Sequence[str]) -> str:
+    """The Colima profile launcher arguments select: the last ``--colima-profile``.
+
+    ``build_argv`` passes values in ``--flag=value`` form and adds no ``--``, so a
+    ``--`` here belongs to a wrapper such as ``uv run --`` and is skipped.
+    """
+    profile = COLIMA_DEFAULT_PROFILE
+    it = iter(args)
+    for arg in it:
+        if arg == "--colima-profile":
+            profile = next(it, profile)
+        elif arg.startswith("--colima-profile="):
+            profile = arg.partition("=")[2]
+    return profile
+
+
+def colima_context(profile: str) -> str | None:
+    """The Docker context Colima creates for ``profile``; None for an invalid name."""
+    if not re.fullmatch(COLIMA_PROFILE_PATTERN, profile):
+        return None
+    return "colima" if profile == "default" else f"colima-{profile}"
+
+
+def runtime_command(
+    runtime: str,
+    *,
+    context: str = "",
+    args: Sequence[str] = (),
+    which: Callable[[str], str | None] | None = None,
+) -> list[str] | None:
+    """The container CLI prefix that addresses ``runtime``'s engine, or None.
+
+    Colima is the Docker CLI bound to the profile's context: the one the
+    launcher recorded, else the one ``--colima-profile`` in ``args`` selects.
+    The ambient ``DOCKER_CONTEXT`` may name a different engine.
+    """
+    if runtime == "colima":
+        if context:
+            # Only a Colima context: a recorded value never becomes a CLI option.
+            valid = context == "colima" or (
+                context.startswith("colima-") and colima_context(context[7:]) == context
+            )
+        else:
+            context = colima_context(colima_profile(args)) or ""
+            valid = bool(context)
+        return ["docker", "--context", context] if valid else None
+    cli = runtime_cli(runtime, which)
+    return [cli] if cli else None

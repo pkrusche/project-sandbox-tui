@@ -36,7 +36,7 @@ from project_sandbox_tui.sandbox import (
     SessionRecord,
     build_argv,
     pid_alive,
-    runtime_cli,
+    runtime_command,
     safe_session_text,
     validate_launch_target,
 )
@@ -133,6 +133,7 @@ class JobRecord:
     external: bool = False  # interactive session launched in another terminal
     session_seen: bool = False  # external only: a project-sandbox session was observed
     runtime: str = ""
+    runtime_context: str = ""  # Docker context the launcher recorded (Colima)
     host: bool = False
     queue_id: str = ""  # durable identity of a dispatched unsupervised task
     base_commit: str = ""  # pinned immediately before a queued launch
@@ -231,6 +232,7 @@ class JobRecord:
             "external": self.external,
             "session_seen": self.session_seen,
             "runtime": self.runtime,
+            "runtime_context": self.runtime_context,
             "host": self.host,
             "queue_id": self.queue_id,
             "base_commit": self.base_commit,
@@ -276,6 +278,7 @@ class JobRecord:
             external=bool(raw.get("external")),
             session_seen=bool(raw.get("session_seen")),
             runtime=str(raw.get("runtime") or ""),
+            runtime_context=safe_session_text(raw.get("runtime_context")),
             host=bool(raw.get("host")),
             queue_id=str(raw.get("queue_id") or ""),
             base_commit=str(raw.get("base_commit") or ""),
@@ -739,6 +742,7 @@ class JobManager:
                     job.session_id = job.session_id or current.session_id
                     job.container_name = job.container_name or current.container_name
                     job.runtime = job.runtime or current.runtime
+                    job.runtime_context = job.runtime_context or current.runtime_context
                     job.stop_requested = current.stop_requested
                     job.feedback_snapshot = current.feedback_snapshot
                     self._apply_summary(job, self._read_summary(job) or {}, job.exit_code)
@@ -981,16 +985,18 @@ class JobManager:
             self._collect_feedback(job)
             rec = self._session_for(job, sessions, by_caller)
             if rec is not None:
-                ids = (job.session_id, job.container_name, job.runtime, job.phase)
+                before = _session_ids(job)
                 if not job.session_id or (rec.caller_id and job.session_id != rec.session_id):
                     job.session_id = rec.session_id
                     job.container_name = rec.container_name
                     job.runtime = rec.runtime
+                    job.runtime_context = rec.runtime_context
                 elif job.session_id == rec.session_id:
                     job.container_name = rec.container_name or job.container_name
                     job.runtime = rec.runtime or job.runtime
+                    job.runtime_context = rec.runtime_context or job.runtime_context
                 job.phase = rec.phase
-                if (job.session_id, job.container_name, job.runtime, job.phase) != ids:
+                if _session_ids(job) != before:
                     self.save(job)
 
             if job.external and (job.host or job.queue_id):
@@ -1147,17 +1153,23 @@ class JobManager:
             return "unresolved"
         return {0: "stopped", 3: "stopping"}.get(result.returncode, "unresolved")
 
-    def _runtime_stop(self, container: str, runtime: str) -> str:
+    def _runtime_stop(self, job: JobRecord, container: str, rec: SessionRecord | None) -> str:
         """Ask the runtime CLI to stop a container; describe the outcome, or "" without one."""
         if not container:
             return ""
-        runtime = runtime or self.cfg.sandbox.runtime
-        cli = runtime_cli(runtime)
-        if not cli:
+        runtime = job.runtime or (rec.runtime if rec else "") or self.cfg.sandbox.runtime
+        # The launched argv names the Colima profile; older records have no argv.
+        args = job.argv or [*self.cfg.sandbox.extra_args, *job.spec.extra_args]
+        command = runtime_command(
+            runtime,
+            context=job.runtime_context or (rec.runtime_context if rec else ""),
+            args=args,
+        )
+        if not command:
             return f"check container {container} in {runtime}"
         try:
             proc = subprocess.Popen(
-                [cli, "stop", container],
+                [*command, "stop", container],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -1191,8 +1203,7 @@ class JobManager:
             fallback = ""
             if result != "stopped":
                 fallback = self._runtime_stop(
-                    job.container_name or (rec.container_name if rec else ""),
-                    job.runtime or (rec.runtime if rec else ""),
+                    job, job.container_name or (rec.container_name if rec else ""), rec
                 )
             if fallback and result == "unresolved":
                 detail = "session stop could not be confirmed"
@@ -1259,7 +1270,6 @@ class JobManager:
             more = "harder" if stage + 2 < len(self.STOP_SIGNALS) else "with SIGKILL and forget it"
             return f"{branch}: {sent} (press x again to cancel {more})"
         container = job.container_name or (rec.container_name if rec else "")
-        runtime = job.runtime or (rec.runtime if rec else "")
         result = self._stop_session(session_id) if not job.host else ""
         self._forget(branch)
         message = f"{branch}: {sent}, record forgotten"
@@ -1267,12 +1277,17 @@ class JobManager:
             return f"{message}; session stop confirmed"
         if result == "stopping":
             return f"{message}; session is still stopping"
-        stopped = self._runtime_stop(container, runtime)
+        stopped = self._runtime_stop(job, container, rec)
         if stopped:
             return f"{message}; {stopped}"
         if result == "unresolved":
             return f"{message}; session stop unresolved and container name is unknown"
         return f"{message} (no container to stop)"
+
+
+def _session_ids(job: JobRecord) -> tuple[str, ...]:
+    """The session fields that refresh copies from the launcher's records."""
+    return (job.session_id, job.container_name, job.runtime, job.runtime_context, job.phase)
 
 
 def _parse_ts(value: str) -> float:

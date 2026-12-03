@@ -49,8 +49,8 @@ runtime and verifies job lifecycle, workspace skills, isolated commit summaries,
 stopping runs with `x`, and gateway egress. The gateway case also needs a
 configured egress sidecar.
 
-Install `project-sandbox` ≥ 0.5.0 and jj ≥ 0.46, then start Docker, Podman or
-Apple Containers before running:
+Install `project-sandbox` ≥ 0.5.0 and jj ≥ 0.46, then start Docker, Podman,
+Apple Containers or Colima before running:
 
 ```sh
 uv tool install project-sandbox==0.5.0  # version used by the manual CI smoke job
@@ -77,6 +77,34 @@ the Docker smoke on Python 3.12. This does not add container builds to normal
 pushes or pull requests. See the upstream
 [bash-agent workflow](https://github.com/pkrusche/project-sandbox/blob/v0.5.0/scripts/e2e-jj-workflow.sh)
 for the underlying sandbox behavior.
+
+### Colima stop smoke test
+
+On a host with a running Colima Docker profile, set `DOCKER_CONTEXT` to that
+profile's Docker context (`colima` for the default profile). Use the pinned
+launcher from above and create a disposable test directory under a writable
+Colima mount. Run the test in the foreground so the launcher can receive SIGINT.
+
+```sh
+smoke_dir=$(mktemp -d "$HOME/.sbx-tui-colima.XXXXXX") &&
+  DOCKER_CONTEXT=colima scripts/e2e-test.sh --runtime docker -- \
+  -k test_real_stop_with_x --basetemp "$smoke_dir"
+```
+
+The test verifies that the first `x` captures work from an unsupervised run and
+that the third `x` stops an interactive Bash container and captures its work.
+This command exercises the launcher's Docker mode against the Colima engine.
+
+To exercise the launcher's native Colima mode instead, start the
+`project-sandbox` profile (`colima start --profile project-sandbox`) and pass
+`--runtime colima`. The third `x` then stops the container through the
+`colima-project-sandbox` context, whatever `DOCKER_CONTEXT` names:
+
+```sh
+smoke_dir=$(mktemp -d "$HOME/.sbx-tui-colima.XXXXXX") &&
+  scripts/e2e-test.sh --runtime colima -- \
+  -k test_real_stop_with_x --basetemp "$smoke_dir"
+```
 
 ## Dependency updates
 
