@@ -230,7 +230,14 @@ class WorkflowProfilesScreen(ModalScreen[list[Selection] | None]):
         show_level(level_field, self.cfg, selection.level)
         setup = resolve_selection(self.cfg, self.last, selection, action)
         if level_field.display:
-            text = describe_level(self.cfg, app_capabilities(self), selection.level, setup.agent)
+            text = describe_level(
+                self.cfg,
+                app_capabilities(self),
+                selection.level,
+                setup.agent,
+                providers=setup.providers,
+                gateway=setup.gateway,
+            )
             level_hint.update(Text(text))
         self.query_one(f"#stage-hint-{index}", Static).update(
             describe(self.cfg, self.last, action, selection)

@@ -131,18 +131,44 @@ def level_flags(
     return [*flags, *provider_args]
 
 
-def level_hint(cfg: Config, level: int | None, agent: str = "") -> str:
+def level_hint(
+    cfg: Config,
+    level: int | None,
+    agent: str = "",
+    *,
+    providers: Sequence[str] = (),
+    gateway: bool = False,
+    caps: Capabilities | None = None,
+    compact: bool = False,
+) -> str:
     """One line for previews: the level, its backend, flags and caveats."""
+    caps = caps or Capabilities()
     if level is None:
-        return "no security level: network flags from [network] and extra arguments"
-    parts = [f"level {LEVEL_LABELS.get(level, str(level))}"]
-    if level >= 3:
-        parts.append(f"egress {cfg.security.egress}")
-    parts.append(" ".join(level_flags(cfg, level, agent)))
+        parts = ["no security level: network flags from [network] and extra arguments"]
+        if flags := destination_flags(cfg, caps) + provider_flags(
+            cfg, level, providers, gateway, caps
+        ):
+            parts.append(" ".join(flags))
+    else:
+        parts = [f"level {level}" if compact else f"level {LEVEL_LABELS.get(level, str(level))}"]
+        if level >= 3 and not compact:
+            parts.append(f"egress {cfg.security.egress}")
+        parts.append(
+            " ".join(
+                level_flags(cfg, level, agent, providers=providers, gateway=gateway, caps=caps)
+            )
+        )
     if level == 2 and cfg.network.internet_proxy:
         parts.append("the internet proxy's policy decides which hosts are reachable")
-    if agent == "copilot" and level >= 2:
+    if agent == "copilot" and level is not None and level >= 2:
         parts.append("Copilot also allows GitHub hosts (--allow-github is implied)")
+    if _uses_firewall(cfg, level, gateway):
+        if set(providers).difference(caps.provider_flags):
+            parts.append("launcher does not support the requested provider flags")
+        if agent in ("pi", "opencode") and not provider_flags(cfg, level, providers, gateway, caps):
+            parts.append("no model provider is reachable (see providers)")
+    if level in (None, 2) and cfg.network.allow_destinations and not caps.destination_flag:
+        parts.append("launcher does not support --allow-destination")
     return " · ".join(parts)
 
 

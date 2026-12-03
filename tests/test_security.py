@@ -379,3 +379,13 @@ def test_provider_flags_follow_egress(
     assert ("--allow-anthropic" in argv) is expected
     assert "--allow-openai" not in argv
     assert ("--allow-destination=db.example.org:5432" in argv) is (level in (None, 2) and not proxy)
+
+
+def test_firewall_hints_follow_discovery() -> None:
+    cfg = c.Config()
+    cfg.network.allow_destinations = ["db.example.org:5432"]
+    caps = caps_mod.Capabilities(provider_flags=(), destination_flag=False)
+    hint = security.level_hint(cfg, 2, "pi", providers=("anthropic",), caps=caps)
+    assert "does not support the requested provider flags" in hint
+    assert "no model provider is reachable" in hint
+    assert "does not support --allow-destination" in hint

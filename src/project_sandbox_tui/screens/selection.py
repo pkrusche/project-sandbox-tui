@@ -57,9 +57,17 @@ def show_level(field: CycleField, cfg: Config, level: int | None) -> None:
     field.set_class(level is not None and default is not None and level < default, "below-default")
 
 
-def describe_level(cfg: Config, caps: Capabilities, level: int | None, agent: str) -> str:
+def describe_level(
+    cfg: Config,
+    caps: Capabilities,
+    level: int | None,
+    agent: str,
+    *,
+    providers: tuple[str, ...] = (),
+    gateway: bool = False,
+) -> str:
     """The level's flags and caveats, then why the launcher cannot run it."""
-    text = level_hint(cfg, level, agent)
+    text = level_hint(cfg, level, agent, providers=providers, gateway=gateway, caps=caps)
     if level is not None:
         default = project_level(cfg)
         if default is not None and level < default:

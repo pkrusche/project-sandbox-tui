@@ -1204,12 +1204,14 @@ class SandboxTUI(App[None]):
         feedback_dir = (
             self.jobs.state_dir / "runs" / "<run-id>" if self.cfg.feedback.enabled else None
         )
-        return shlex.join(build_argv(self.cfg, self.repo, spec, paths, feedback_dir))
+        argv = build_argv(self.cfg, self.repo, spec, paths, feedback_dir, caps=self.capabilities)
+        return shlex.join(argv)
 
     def _form_preview(self, spec: LaunchSpec) -> str:
         """Shorter preview for the launch form: state-dir paths abbreviated, then the
         skill directories the launch deploys unless the workspace has them."""
         preview = self._spec_preview(spec).replace(str(self.jobs.logs_dir), "<logs>")
+        preview += "\n" + self._level_line(spec)
         targets = planned_destinations(self.cfg, self.repo, spec.branch)
         if targets:
             preview += "\nskills (if missing): " + ", ".join(map(str, targets))
@@ -3575,11 +3577,15 @@ class SandboxTUI(App[None]):
         return Selection(choice, capabilities.default_provider(self.cfg, last, self.capabilities))
 
     def _level_line(self, spec: LaunchSpec) -> str:
-        """The level a spec runs at and the flags it compiles to; "" without levels."""
-        level = security.effective_level(self.cfg, spec)
-        if level is None:
-            return ""
-        return f"level {level} · {' '.join(security.level_flags(self.cfg, level, spec.agent))}"
+        return security.level_hint(
+            self.cfg,
+            security.effective_level(self.cfg, spec),
+            spec.agent,
+            providers=spec.providers,
+            gateway=spec.gateway,
+            caps=self.capabilities,
+            compact=True,
+        )
 
     def _action_spec(
         self,

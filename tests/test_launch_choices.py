@@ -465,8 +465,11 @@ def test_custom_provider_controls(
         field = controls.query_one("#providers", CycleField)
         agent.value = "pi"
         await wait_until(pilot, lambda: field.display)
+        hint = form.query_one("#level-hint", Static)
+        assert "no model provider is reachable" in str(hint.render())
         field.value = "anthropic"
-        await wait_until(pilot, lambda: form.current_spec().providers == ("anthropic",))
+        await wait_until(pilot, lambda: "--allow-anthropic" in str(hint.render()))
+        assert form.current_spec().providers == ("anthropic",)
         agent.value = "claude"
         await wait_until(pilot, lambda: not field.display)
 

@@ -512,7 +512,23 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
         level = self._level()
         show_level(field, self.cfg, level)
         if field.display:
-            hint.update(Text(describe_level(self.cfg, self._caps(), level, self._agent())))
+            try:
+                profile = self._current_profile()
+            except ConfigError:
+                hint.update(Text(describe_level(self.cfg, self._caps(), level, self._agent())))
+            else:
+                hint.update(
+                    Text(
+                        describe_level(
+                            self.cfg,
+                            self._caps(),
+                            level,
+                            profile.agent,
+                            providers=tuple(profile.providers or ()),
+                            gateway=profile.gateway,
+                        )
+                    )
+                )
         self._update_preview()
 
     def capabilities_changed(self) -> None:
