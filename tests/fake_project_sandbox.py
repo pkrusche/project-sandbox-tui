@@ -177,10 +177,21 @@ def main() -> int:
         time.sleep(sleep)
     except KeyboardInterrupt:
         code = 130
+    outcome = {0: "success", 75: "rate_limited", 124: "timeout", 130: "interrupted"}.get(
+        code, "failure"
+    )
+    if match := re.search(r"launcher-outcome:([a-z_]+)", prompt):
+        outcome = match[1]
     if args.log:
         Path(args.log).write_text(f"log for {args.branch}\n")
         Path(args.log).with_suffix(".md").write_text(f"# transcript\n\n{prompt}\n")
-    record.update(status="completed", exit_code=code, ended_at=datetime.now(UTC).isoformat())
+    record.update(
+        status="completed",
+        phase="finished",
+        outcome=outcome,
+        exit_code=code,
+        ended_at=datetime.now(UTC).isoformat(),
+    )
     record_path.write_text(json.dumps(record))
     if args.json_summary:
         Path(args.json_summary).write_text(
@@ -194,6 +205,8 @@ def main() -> int:
                     "agent": args.agent,
                     "bookmark": args.branch,
                     "exit_code": code,
+                    "outcome": outcome,
+                    "failure_stage": "build" if "build-error" in prompt else None,
                     "isolation": isolation,
                 }
             )

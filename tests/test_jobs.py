@@ -935,6 +935,36 @@ def test_failed_reservation_removes_feedback_directory(
     assert not list((jobs.state_dir / "runs").iterdir())
 
 
+@pytest.mark.parametrize(
+    ("schema", "outcome", "code", "status"),
+    [
+        (2, "failure", 124, "failed"),
+        (2, "timeout", 124, "timeout"),
+        (None, "failure", 124, "timeout"),
+    ],
+)
+def test_exit_code_uses_session_outcome(
+    tmp_path: Path, schema: int | None, outcome: str, code: int, status: str
+) -> None:
+    jobs = JobManager(tmp_path, Config())
+    summary = tmp_path / "summary.json"
+    job = JobRecord("topic", bg("topic", "go"), 0, "", summary_path=str(summary))
+    summary.write_text(
+        json.dumps(
+            {
+                "schema_version": schema,
+                "outcome": outcome,
+                "exit_code": code,
+                "failure_stage": "build\x1b",
+            }
+        )
+    )
+    jobs.save(job)
+    (finished,) = jobs.refresh({})
+    assert finished.status == status and finished.exit_code == code
+    assert finished.failure_stage == ("build" if schema else "")
+
+
 def test_correlation_prefers_newest_caller_and_rejects_stale_summary(repo: Path) -> None:
     jobs = JobManager(repo, Config())
     summary = jobs.new_run_paths("topic").summary

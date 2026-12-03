@@ -91,6 +91,28 @@ def status_for_exit(code: int | None) -> Status:
     return "failed"
 
 
+OUTCOME_STATUSES: dict[str, Status] = {
+    "success": "completed",
+    "failure": "failed",
+    "timeout": "timeout",
+    "interrupted": "interrupted",
+    "rate_limited": "rate_limited",
+}
+
+
+def status_for_summary(summary: dict[str, Any], code: int | None) -> Status:
+    version = summary.get("schema_version")
+    outcome = summary.get("outcome")
+    if (
+        type(version) is int
+        and version >= 2
+        and isinstance(outcome, str)
+        and (status := OUTCOME_STATUSES.get(outcome))
+    ):
+        return status
+    return status_for_exit(code)
+
+
 @dataclass
 class JobRecord:
     branch: str
@@ -114,7 +136,10 @@ class JobRecord:
     queue_id: str = ""  # durable identity of a dispatched unsupervised task
     base_commit: str = ""  # pinned immediately before a queued launch
     phase: str = ""
+    outcome: str = ""
+    failure_stage: str = ""
     runner_summary_path: str = ""
+    stop_requested: bool = False
 
     run_id: str = ""
     feedback_path: str = ""
@@ -207,7 +232,10 @@ class JobRecord:
             "queue_id": self.queue_id,
             "base_commit": self.base_commit,
             "phase": self.phase,
+            "outcome": self.outcome,
+            "failure_stage": self.failure_stage,
             "runner_summary_path": self.runner_summary_path,
+            "stop_requested": self.stop_requested,
             "run_id": self.run_id,
             "feedback_path": self.feedback_path,
             "feedback_status": self.feedback_status,
@@ -248,7 +276,10 @@ class JobRecord:
             queue_id=str(raw.get("queue_id") or ""),
             base_commit=str(raw.get("base_commit") or ""),
             phase=safe_session_text(raw.get("phase")),
+            outcome=safe_session_text(raw.get("outcome")),
+            failure_stage=safe_session_text(raw.get("failure_stage")),
             runner_summary_path=str(raw.get("runner_summary_path") or ""),
+            stop_requested=raw.get("stop_requested") is True,
             run_id=str(raw.get("run_id") or ""),
             feedback_path=str(raw.get("feedback_path") or ""),
             feedback_status=str(raw.get("feedback_status") or "unsupported"),
@@ -695,7 +726,6 @@ class JobManager:
             yield job
         finally:
             job.ended_at = _now()
-            job.status = status_for_exit(job.exit_code)
             with self._locked():
                 # A force-forgotten/replaced run must not overwrite a newer one.
                 current = self._read_record(spec.branch)
@@ -704,7 +734,9 @@ class JobManager:
                     job.session_id = job.session_id or current.session_id
                     job.container_name = job.container_name or current.container_name
                     job.runtime = job.runtime or current.runtime
+                    job.stop_requested = current.stop_requested
                     job.feedback_snapshot = current.feedback_snapshot
+                    self._apply_summary(job, self._read_summary(job) or {}, job.exit_code)
                     self._collect_feedback(job, final=True)
                     self.save(job)
                     self.load()
@@ -849,6 +881,33 @@ class JobManager:
             return None
         return raw
 
+    def _apply_summary(
+        self,
+        job: JobRecord,
+        summary: dict[str, Any],
+        code: int | None,
+        *,
+        missing_status: Status = "orphaned",
+    ) -> None:
+        job.session_id = safe_session_text(summary.get("session_id")) or job.session_id
+        job.container_name = safe_session_text(summary.get("container_name")) or job.container_name
+        if type(summary.get("exit_code")) is int:
+            code = summary["exit_code"]
+        job.exit_code = code
+        job.status = status_for_summary(summary, code)
+        if job.status == "orphaned":
+            job.status = missing_status
+        if (
+            job.stop_requested
+            and job.status in ("failed", "orphaned", "completed")
+            and (job.status != "completed" or code is None)
+        ):
+            job.status = "interrupted"
+        version = summary.get("schema_version")
+        if type(version) is int and version >= 2:
+            job.outcome = safe_session_text(summary.get("outcome"))
+            job.failure_stage = safe_session_text(summary.get("failure_stage"))
+
     @staticmethod
     def _session_for(
         job: JobRecord,
@@ -938,8 +997,7 @@ class JobManager:
                 elif not summary and now - _parse_ts(job.started_at) <= external_grace_s:
                     continue  # the terminal has not started the runner yet
                 code = runner.get("exit_code")
-                job.exit_code = code if type(code) is int else None
-                job.status = status_for_exit(job.exit_code)
+                self._apply_summary(job, summary, code if type(code) is int else None)
                 job.ended_at = _now()
                 self._collect_feedback(job, final=True)
                 self.save(job)
@@ -965,20 +1023,20 @@ class JobManager:
                     continue
                 self._missed.pop(run, None)
                 summary = self._read_summary(job) or {}
-                code = summary.get("exit_code")
-                job.exit_code = code if type(code) is int else None
-                job.status = (
-                    status_for_exit(job.exit_code) if job.exit_code is not None else "completed"
-                )
+                self._apply_summary(job, summary, None, missing_status="completed")
                 job.ended_at = _now()
                 self._collect_feedback(job, final=True)
                 self.save(job)
+                if not job.notified:
+                    finished.append(job)
                 continue
 
             if job.mode == "interactive":
                 if not pid_alive(job.pid):
                     # The TUI that held this branch died mid-session.
-                    job.status = "interrupted"
+                    self._apply_summary(
+                        job, self._read_summary(job) or {}, None, missing_status="interrupted"
+                    )
                     job.ended_at = _now()
                     self._collect_feedback(job, final=True)
                     self.save(job)
@@ -987,15 +1045,7 @@ class JobManager:
             done, returncode = self._process_exit(job)
             if not done:
                 continue
-            summary = self._read_summary(job)
-            code = returncode
-            if summary is not None:
-                job.session_id = str(summary.get("session_id") or job.session_id)
-                job.container_name = str(summary.get("container_name") or job.container_name)
-                if type(summary.get("exit_code")) is int:
-                    code = summary["exit_code"]
-            job.exit_code = code
-            job.status = status_for_exit(code)
+            self._apply_summary(job, self._read_summary(job) or {}, returncode)
             if job.branch in self._stop_stage and job.status in ("failed", "orphaned"):
                 job.status = "interrupted"
             job.ended_at = _now()
@@ -1117,6 +1167,8 @@ class JobManager:
             return f"{branch}: {reason}; press x again to escalate"
         name = signal.Signals(sig).name
         if sig != signal.SIGKILL:
+            job.stop_requested = True
+            self.save(job)
             more = "harder" if stage + 2 < len(self.STOP_SIGNALS) else "with SIGKILL and forget it"
             return f"{branch}: sent {name} (press x again to cancel {more})"
         container = job.container_name or (
