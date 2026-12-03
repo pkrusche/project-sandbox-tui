@@ -1021,6 +1021,14 @@ def test_correlation_prefers_newest_caller_and_rejects_stale_summary(repo: Path)
     assert jobs.refresh({"topic": foreign}, records=[latest, earlier, foreign]) == []
     stored = jobs.jobs["topic"]
     assert (stored.session_id, stored.phase, stored.session_seen) == ("latest", "preparing", True)
+    summary.write_text(
+        json.dumps(
+            {"schema_version": 2, "session_id": "earlier", "outcome": "failure", "exit_code": 1}
+        )
+    )
+    jobs.refresh({"topic": foreign})
+    jobs.refresh({"topic": foreign})
+    assert (stored.status, stored.exit_code, stored.session_id) == ("completed", None, "latest")
 
 
 def test_preparing_external_session_reserves_bookmark(repo: Path) -> None:

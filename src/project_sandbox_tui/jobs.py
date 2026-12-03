@@ -879,6 +879,10 @@ class JobManager:
         raw = self._read_summary_path(job.summary_path)
         if raw is None:
             return None
+        if job.session_id and raw.get("session_id") not in (None, "", job.session_id):
+            return None
+        if job.run_id and raw.get("caller_id") not in (None, "", job.run_id):
+            return None
         return raw
 
     def _apply_summary(
