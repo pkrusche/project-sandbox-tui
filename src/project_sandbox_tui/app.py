@@ -210,6 +210,8 @@ class Row:
                 if job.spec.operation:  # an integration of several branches
                     verb = "merging" if job.spec.operation == "merge" else "rebasing"
                     status = verb if job.mode == "background" else f"{verb} ({status})"
+                if job.phase and job.phase != "running":
+                    status += f" · {job.phase}"
             else:
                 status = job.status.replace("_", " ")
                 if job.exit_code is not None and job.status != "completed":
@@ -220,6 +222,8 @@ class Row:
         if sess is not None and (job is None or not job.running):
             glyph, colour = GLYPHS["external"]
             status = "busy (other)"
+            if sess.phase and sess.phase != "running":
+                status += f" · {sess.phase}"
         if tag := self.task_tag():
             status = f"{status} · {tag}" if status else tag
         if self.queued or self.queue_paused:
@@ -2544,6 +2548,8 @@ class SandboxTUI(App[None]):
         status = job.status.replace("_", " ")
         if job.exit_code is not None:
             status += f" (exit {job.exit_code})"
+        if job.running and job.phase and job.phase != "running":
+            status += f" · {job.phase}"
         lines = [f"last run    {status}", f"agent       {job.spec.label()} · {job.mode}"]
         if job.host:
             lines[-1] += " · host"

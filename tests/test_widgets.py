@@ -76,3 +76,15 @@ def test_history_search_empty_results_and_cancel(tmp_path: Path) -> None:
             assert results == ["first\nfull text", None]
 
     asyncio.run(scenario())
+
+
+def test_bookmark_status_marks_findings_and_preparation() -> None:
+    from project_sandbox_tui.app import Row
+    from project_sandbox_tui.jobs import JobRecord
+    from project_sandbox_tui.sandbox import LaunchSpec
+    from project_sandbox_tui.vcs import Branch
+
+    branch = Branch("topic", "abc", "", 0)
+    job = JobRecord("topic", LaunchSpec("topic", "claude"), 1, "", phase="preparing")
+    row = Row(branch, job, None)
+    assert "preparing" in row.status()[2]
