@@ -389,6 +389,10 @@ class SessionRecord:
     pid: int | None
     started_at: str
     runtime: str = ""
+    caller_id: str = ""
+    phase: str = ""
+    bookmark: str = ""
+    outcome: str = ""
 
     @property
     def running(self) -> bool:
@@ -430,6 +434,10 @@ def read_sessions(directory: Path | None = None) -> list[SessionRecord]:
                 pid=pid,
                 started_at=str(raw.get("started_at") or ""),
                 runtime=str(raw.get("runtime") or ""),
+                caller_id=raw["caller_id"] if isinstance(raw.get("caller_id"), str) else "",
+                phase=safe_session_text(raw.get("phase")),
+                bookmark=raw["bookmark"] if isinstance(raw.get("bookmark"), str) else "",
+                outcome=safe_session_text(raw.get("outcome")),
             )
         )
     return records
@@ -456,6 +464,12 @@ def running_by_branch(
         if name is not None:
             out[name] = rec
     return out
+
+
+def safe_session_text(value: object, limit: int = 300) -> str:
+    if not isinstance(value, str):
+        return ""
+    return "".join(ch for ch in value[:limit] if ch.isprintable())
 
 
 def runtime_cli(runtime: str, which: Callable[[str], str | None] | None = None) -> str | None:

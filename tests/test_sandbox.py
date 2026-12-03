@@ -394,3 +394,30 @@ def test_saved_provider_settings() -> None:
     assert LaunchSpec.from_dict(doc) == spec
     del doc["providers"]
     assert not LaunchSpec.from_dict(doc).providers
+
+
+def test_preparing_and_legacy_session_records(repo: Path, tmp_path: Path) -> None:
+    records = tmp_path / "records"
+    records.mkdir()
+    prepared = {
+        "schema_version": 2,
+        "session_id": "new",
+        "project_path": str(repo),
+        "workspace_path": None,
+        "bookmark": "topic",
+        "caller_id": "run-1",
+        "phase": "preparing",
+        "status": "running",
+        "pid": os.getpid(),
+    }
+    legacy = {"session_id": "old", "status": "completed", "workspace_path": str(repo)}
+    (records / "new.json").write_text(json.dumps(prepared))
+    (records / "old.json").write_text(json.dumps(legacy))
+    new, old = read_sessions(records)
+    assert (new.phase, new.workspace_path, new.caller_id, new.bookmark) == (
+        "preparing",
+        "",
+        "run-1",
+        "topic",
+    )
+    assert old.caller_id == old.phase == ""
