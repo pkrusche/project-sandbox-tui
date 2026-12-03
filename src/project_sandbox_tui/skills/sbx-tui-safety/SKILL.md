@@ -26,6 +26,8 @@ Each configured provider becomes available to every process in the sandbox.
 Claude history is temporary by default. Enabling
 `sandbox.persist_agent_history` or a profile override shares transcripts
 and project memory across bookmarks and security levels in the project.
+Review sandbox config changes in the bookmark review before advancing a
+workflow. Check any quarantine path and executable config keys listed there.
 
 | Scenario | Decision to make with the owner |
 | --- | --- |

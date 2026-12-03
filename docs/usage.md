@@ -447,6 +447,8 @@ if the file list changes, that row may identify a different file.
 Diffs use `jj diff -r COMMIT` restricted to the selected files, with the host's
 formatter and pager (including delta). Merge diffs show changes relative to the
 automatic merge of their parents. Each viewing starts with a cleared terminal.
+When the latest run reports sandbox config changes, the review shows them in
+a collapsible block above the file table.
 Short diffs stay in the pager too; `q` returns directly to the file table, with
 no Enter prompt. `Ctrl+C` interrupts the viewer and returns to the TUI. A viewer
 stopped by `Ctrl+Z` is closed so the TUI can reclaim the terminal. The review pins

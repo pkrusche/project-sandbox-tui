@@ -62,6 +62,20 @@ end time. Launcher summaries can distinguish failure from a timeout or
 interruption even when the exit codes coincide. The run detail and history
 show the reported failure stage when available.
 
+## Session findings
+
+The finished notification and bookmark list flag config changes, capture
+problems and cleanup failures. Press `P` for the run detail or `O` for older
+runs. The bookmark review shows a collapsible config change block above the
+diff, including any quarantined repository config and executable config keys.
+
+When a bookmark's work was not captured, the notification names the kept
+workspace. Inspect it and its repository metadata before moving the bookmark.
+In a jj workspace, run `jj -R WORKSPACE status` and `jj -R WORKSPACE diff`
+and review the complete set of files to keep. After resolving the capture
+problem, describe the workspace change with `jj -R WORKSPACE describe`. Check
+the current bookmark target and use `jj -R WORKSPACE bookmark move BOOKMARK
+--to @` once you have verified that the current change is the one to publish.
 
 ## Kept workspaces
 

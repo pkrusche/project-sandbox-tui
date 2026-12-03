@@ -22,6 +22,8 @@ All notable changes to this project are documented in this file.
   host and port pairs.
 - Claude launches can opt into saved history with
   `sandbox.persist_agent_history` or a profile override.
+- Session findings report configuration changes, capture and cleanup issues.
+  Failed capture pauses bookmark workflows and identifies the kept workspace.
 
 ### Changed
 

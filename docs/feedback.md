@@ -302,6 +302,12 @@ decision or fix in the workspace, then press `p` to retry a stopped background
 step with its original planning context. If the interactive planning step
 stops, resume the queue and start it again with `:workflow`.
 
+When the launcher reports that it could not capture a bookmark's work, the
+workflow pauses before its next step. The queue names the kept workspace.
+Review and [capture the workspace by hand](sessions.md#session-findings)
+before continuing. An unverifiable capture warns while allowing an otherwise
+successful workflow step to continue.
+
 Dry-run previews on the same bookmark preserve the stopped step, its blocker
 guidance, and its place for retry. Dry-run mode also shows review stages and
 what each host command would run.
