@@ -171,3 +171,43 @@ stale.
 - **GIVEN** cached capabilities from an earlier sbx-tui version without egress modes
 - **WHEN** sbx-tui starts
 - **THEN** it refreshes the capabilities in the background
+
+### Requirement: Provider and destination flags are discovered
+Capability discovery SHALL record from the launcher's `--help` whether
+`--allow-anthropic` and `--allow-openai` exist and whether
+`--allow-destination` exists, and SHALL cache both facts with the snapshot.
+When discovery succeeded and a flag is missing, sbx-tui SHALL omit that flag
+from launches and say so in the preview. When discovery failed, sbx-tui SHALL
+assume the flags exist.
+
+#### Scenario: Launcher without provider flags
+- **GIVEN** the discovered launcher's `--help` has no `--allow-anthropic`
+- **WHEN** the user launches a profile with `providers = ["anthropic"]` at level 2
+- **THEN** the launcher arguments contain no `--allow-anthropic` and the preview says the launcher does not support provider flags
+
+#### Scenario: Cache from an earlier sbx-tui
+- **GIVEN** a cached snapshot written before this change
+- **WHEN** sbx-tui loads it
+- **THEN** the snapshot is ignored and discovery runs again
+
+### Requirement: The history flag is discovered
+Capability discovery SHALL record from the launcher's `--help` whether
+`--persist-agent-history` exists and SHALL cache it with the snapshot. When
+discovery succeeded and the flag is missing, sbx-tui SHALL omit it from
+launches and say so in the preview. When discovery failed, sbx-tui SHALL
+assume the flag exists.
+
+#### Scenario: Launcher without the flag
+- **GIVEN** the discovered launcher's `--help` has no `--persist-agent-history` and `sandbox.persist_agent_history = true`
+- **WHEN** the user starts a Claude launch
+- **THEN** the launcher arguments contain no `--persist-agent-history` and the preview says the launcher does not support the setting
+
+### Requirement: The caller ID option is discovered
+Capability discovery SHALL record from the launcher's `--help` whether
+`--caller-id` exists and SHALL cache it with the snapshot. When discovery
+failed, sbx-tui SHALL assume the option exists.
+
+#### Scenario: Probe of a 0.5 launcher
+- **GIVEN** the launcher's `--help` lists `--caller-id`
+- **WHEN** discovery runs
+- **THEN** the snapshot records that the caller ID option is supported

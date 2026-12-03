@@ -8,19 +8,26 @@ default and visible per-job overrides.
 ## Requirements
 
 ### Requirement: Levels compile to launcher flags
-A launch with a security level SHALL emit exactly these network and VCS flags:
-level 1 `--no-firewall`; level 2 `--egress=firewall` plus level-2 sources;
-level 3 the egress backend flag; level 4 the level 3 flag plus
-`--vcs-access=read-only`; level 5 the level 3 flag plus `--vcs-access=hidden`.
+Levels SHALL emit these network and VCS flags: level 1 `--no-firewall`; level 2
+`--egress=firewall` plus level-2 sources and destinations; level 3 the egress
+backend flag; level 4 the level 3 flag plus `--vcs-access=read-only`; level 5
+the level 3 flag plus `--vcs-access=hidden`. Levels 2–5 SHALL also emit the
+launch's provider flags when firewall-provider-access permits them. No other
+network or VCS flags SHALL be emitted.
 
 #### Scenario: Level 4 with the sidecar backend
 - **GIVEN** the egress backend is sidecar
 - **WHEN** a launch runs at level 4
-- **THEN** the launcher arguments contain `--egress=sidecar` and `--vcs-access=read-only`, and no `--no-firewall`, `--extra-domain` or `--allow-github`
+- **THEN** the launcher arguments contain `--egress=sidecar` and `--vcs-access=read-only`, and no `--no-firewall`, `--extra-domain`, `--allow-github`, `--allow-anthropic`, `--allow-openai` or `--allow-destination`
 
 #### Scenario: Level 1
 - **WHEN** a launch runs at level 1
 - **THEN** the launcher arguments contain `--no-firewall` and no `--egress` or `--vcs-access`
+
+#### Scenario: Level 3 with the firewall backend and a provider
+- **GIVEN** the egress backend is firewall and the launch's providers are `anthropic`
+- **WHEN** a launch runs at level 3
+- **THEN** the network flags are exactly `--egress=firewall` and `--allow-anthropic`
 
 ### Requirement: Level 2 sources
 At level 2, sbx-tui SHALL add `--extra-domain` for the package sources of
@@ -104,13 +111,24 @@ SHALL be highlighted in red. The chosen level SHALL apply to that job only.
 ### Requirement: Levels own network and VCS flags
 When a launch has a security level, sbx-tui SHALL refuse it before running the
 launcher if the effective shared, profile or custom extra arguments contain
-`--no-firewall`, `--egress`, `--extra-domain`, `--allow-github`, `--vcs-access`,
+`--no-firewall`, `--egress`, `--extra-domain`, `--allow-github`,
+`--allow-anthropic`, `--allow-openai`, `--allow-destination`, `--vcs-access`,
 `--pi-ollama`, or a proxy or CA flag. The error SHALL name the setting.
 
 #### Scenario: Profile argument conflicts with the level
 - **GIVEN** `security.level = 3` and `[profiles.web] extra_args = ["--extra-domain=example.org"]`
 - **WHEN** the user launches profile `web`
 - **THEN** sbx-tui refuses the launch naming `profiles.web.extra_args` and suggests `network.extra_domains` with level 2
+
+#### Scenario: Provider flag in profile arguments
+- **GIVEN** `security.level = 3` and `[profiles.pi] extra_args = ["--allow-anthropic"]`
+- **WHEN** the user launches profile `pi`
+- **THEN** sbx-tui refuses the launch naming `profiles.pi.extra_args` and `--allow-anthropic`
+
+#### Scenario: Destination flag in shared arguments
+- **GIVEN** `security.level = 2` and `sandbox.extra_args = ["--allow-destination=db.example.org:5432"]`
+- **WHEN** the user starts any launch
+- **THEN** sbx-tui refuses the launch naming `sandbox.extra_args` and `--allow-destination`
 
 #### Scenario: Unrelated argument is kept
 - **GIVEN** `security.level = 3` and profile extra arguments `--memory=16g`
@@ -146,11 +164,19 @@ discovery failed, levels SHALL NOT be restricted.
 ### Requirement: Previews show the effective isolation
 The launch form preview, the workflow picker and dry-run previews SHALL show
 each job's level, its egress backend and the network and VCS flags it compiles
-to. A Copilot provider SHALL be shown as also allowing GitHub hosts.
+to, including provider and destination flags. A Copilot provider SHALL be
+shown as also allowing GitHub hosts. A Pi or OpenCode launch that runs behind
+the launcher firewall without the gateway and without providers SHALL be shown
+as reaching no model provider.
 
 #### Scenario: Copilot at level 3
 - **WHEN** the user selects a Copilot provider at level 3
 - **THEN** the level hint says that Copilot also allows GitHub hosts
+
+#### Scenario: Direct Pi launch without providers
+- **GIVEN** a Pi profile without the gateway and without `providers`
+- **WHEN** the user previews a launch of that profile at level 2
+- **THEN** the level hint says that no model provider is reachable and names the `providers` setting
 
 ### Requirement: Queued jobs without a level
 A queued job saved without a level SHALL run at the project default level when
