@@ -451,12 +451,13 @@ def test_unavailable_levels_are_marked(repo: Path, fake_cfg: Callable[..., Confi
     run_app(repo, cfg, scenario)
 
 
-def test_custom_provider_controls(
+def test_provider_controls_and_claude_history_preview(
     repo: Path,
     fake_cfg: Callable[..., Config],
 ) -> None:
     cfg = fake_cfg()
     cfg.security.level = 2
+    cfg.sandbox.persist_agent_history = True
 
     async def scenario(app: SandboxTUI, pilot: Any) -> None:
         form, controls = await open_form(app, pilot)
@@ -472,5 +473,7 @@ def test_custom_provider_controls(
         assert form.current_spec().providers == ("anthropic",)
         agent.value = "claude"
         await wait_until(pilot, lambda: not field.display)
+        preview = form.query_one("#preview", Static)
+        await wait_until(pilot, lambda: "Claude history is kept" in str(preview.render()))
 
     run_app(repo, cfg, scenario)

@@ -96,6 +96,7 @@ from project_sandbox_tui.sandbox import (
     LaunchSpec,
     Mode,
     SessionRecord,
+    agent_history_hint,
     build_argv,
     read_sessions,
     running_by_branch,
@@ -1212,6 +1213,8 @@ class SandboxTUI(App[None]):
         skill directories the launch deploys unless the workspace has them."""
         preview = self._spec_preview(spec).replace(str(self.jobs.logs_dir), "<logs>")
         preview += "\n" + self._level_line(spec)
+        if spec.agent == "claude":
+            preview += "\n" + agent_history_hint(self.cfg, spec, self.capabilities)
         targets = planned_destinations(self.cfg, self.repo, spec.branch)
         if targets:
             preview += "\nskills (if missing): " + ", ".join(map(str, targets))

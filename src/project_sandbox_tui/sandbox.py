@@ -213,6 +213,16 @@ def history_arg(args: list[str]) -> bool:
     return any(arg == "--persist-agent-history" for arg in args)
 
 
+def agent_history_hint(cfg: Config, spec: LaunchSpec, caps: capabilities.Capabilities) -> str:
+    if history_arg([*cfg.sandbox.extra_args, *spec.extra_args]):
+        return "Claude history is kept through extra_args"
+    if spec.persist_history:
+        if not caps.persist_history:
+            return "launcher does not support persist_agent_history; its default applies"
+        return "Claude history is kept"
+    return "Claude history is temporary"
+
+
 def build_argv(
     cfg: Config,
     repo: Path,
