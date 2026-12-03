@@ -314,3 +314,20 @@ def test_setup_summary_lists_capabilities(host: Path) -> None:
 def test_setup_summary_says_when_it_is_a_fallback() -> None:
     text = caps_mod.setup_summary(caps_mod.fallback(["uvx", "project-sandbox"]))
     assert "built-in fallbacks" in text and "`uvx project-sandbox --help`" in text
+
+
+def test_launcher_05_flags_are_probed_and_cached(tmp_path: Path) -> None:
+    help_text = HELP + "\n  --allow-openai\n  --allow-destination HOST:PORT\n  --caller-id ID\n"
+    caps = caps_mod.discover(["ps"], fake_runner({**REAL, "--help": (0, help_text)}))
+    assert caps.provider_flags == ("openai",)
+    assert caps.destination_flag and caps.caller_id and not caps.persist_history
+    path = caps_mod.save(caps, tmp_path / "caps.json")
+    saved = caps_mod.load(path)
+    assert saved is not None and saved.provider_flags == caps.provider_flags
+    assert saved.destination_flag and saved.caller_id and not saved.persist_history
+    text = path.read_text().replace('"version": 3', '"version": 2')
+    path.write_text(text)
+    assert caps_mod.load(path) is None
+    fallback = caps_mod.fallback()
+    assert fallback.provider_flags == ("anthropic", "openai")
+    assert fallback.persist_history and fallback.destination_flag

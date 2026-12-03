@@ -44,7 +44,7 @@ from project_sandbox_tui.config import (
 )
 
 CACHE_NAME = "capabilities.json"
-CACHE_VERSION = 2  # 2: egress modes
+CACHE_VERSION = 3  # launcher 0.5 networking, history and session options
 MAX_CACHE_BYTES = 256 * 1024
 MAX_AGE = timedelta(hours=24)
 
@@ -104,6 +104,10 @@ class Capabilities:
     auto_selects: str = ""
     help_ok: bool = False  # --help ran; `mount` is then meaningful
     mount: bool = False
+    provider_flags: tuple[str, ...] = ("anthropic", "openai")
+    destination_flag: bool = True
+    persist_history: bool = True
+    caller_id: bool = True
     problems: tuple[str, ...] = ()  # why parts of the snapshot are fallbacks
 
     @property
@@ -243,6 +247,14 @@ def discover(command: Sequence[str], runner: Runner | None = None) -> Capabiliti
         auto_selects=auto,
         help_ok=help_ok,
         mount=help_ok and _MOUNT.search(help_text) is not None,
+        provider_flags=tuple(
+            provider
+            for provider in ("anthropic", "openai")
+            if not help_ok or has_option(help_text, f"--allow-{provider}")
+        ),
+        destination_flag=not help_ok or has_option(help_text, "--allow-destination"),
+        persist_history=not help_ok or has_option(help_text, "--persist-agent-history"),
+        caller_id=not help_ok or has_option(help_text, "--caller-id"),
         problems=tuple(problems),
     )
 
@@ -399,6 +411,10 @@ def save(caps: Capabilities, path: Path) -> Path:
         "auto_selects": caps.auto_selects,
         "help_ok": caps.help_ok,
         "mount": caps.mount,
+        "provider_flags": list(caps.provider_flags),
+        "destination_flag": caps.destination_flag,
+        "persist_history": caps.persist_history,
+        "caller_id": caps.caller_id,
         "problems": list(caps.problems),
     }
     fd, tmp = tempfile.mkstemp(prefix=".capabilities-", suffix=".json", dir=path.parent)
@@ -474,6 +490,10 @@ def load(path: Path) -> Capabilities | None:
         auto_selects=_text(data.get("auto_selects"), 32),
         help_ok=data.get("help_ok") is True,
         mount=data.get("mount") is True,
+        provider_flags=_names(data.get("provider_flags")) or (),
+        destination_flag=data.get("destination_flag") is True,
+        persist_history=data.get("persist_history") is True,
+        caller_id=data.get("caller_id") is True,
         problems=tuple(_text(p) for p in problems if isinstance(p, str))
         if isinstance(problems, list)
         else (),
