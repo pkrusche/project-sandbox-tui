@@ -18,6 +18,7 @@ import dataclasses
 import difflib
 import fcntl
 import hashlib
+import ipaddress
 import json
 import math
 import os
@@ -75,6 +76,18 @@ def _check_name(key: str, value: str, what: str = "an agent name") -> None:
 def _check_providers(key: str, values: list[str] | None) -> None:
     if values is not None and any(value not in FIREWALL_PROVIDERS for value in values):
         raise ConfigError(f"{key} accepts only anthropic and openai")
+
+
+def _valid_destination(value: str) -> bool:
+    match = re.fullmatch(r"(\[[^\[\]]+\]|[a-zA-Z0-9_.-]+):([0-9]{1,5})", value)
+    if not match or not 1 <= int(match[2]) <= 65535:
+        return False
+    if match[1].startswith("["):
+        try:
+            ipaddress.IPv6Address(match[1][1:-1])
+        except ValueError:
+            return False
+    return True
 
 
 # ---------------------------------------------------------------- sections
@@ -147,6 +160,7 @@ class Network:
     agent_proxy_key_env: str = ""  # --agent-proxy-key-env NAME
     ca_certs: list[str] = field(default_factory=list)  # --ca-cert PATH (repeatable)
     extra_domains: list[str] = field(default_factory=list)  # --extra-domain (repeatable)
+    allow_destinations: list[str] = field(default_factory=list)
     allow_github: bool = False  # --allow-github
     no_firewall: bool = False  # --no-firewall
     no_internet_proxy_preflight: bool = False  # --no-internet-proxy-preflight
@@ -464,6 +478,12 @@ class Config:
         d, p, s = self.defaults, self.project, self.sandbox
         _check_name("defaults.agent", d.agent)
         _check_providers("defaults.providers", d.providers)
+        for destination in self.network.allow_destinations:
+            if not _valid_destination(destination):
+                raise ConfigError(
+                    f"network.allow_destinations: {destination!r} must be HOST:PORT "
+                    "with port 1–65535 and bracketed IPv6"
+                )
         if d.effort and d.effort not in EFFORTS:
             raise ConfigError(f"defaults.effort must be empty or one of {', '.join(EFFORTS)}")
         if d.timeout < 0:
@@ -2002,6 +2022,7 @@ timeout = 0               # seconds for unsupervised runs; 0 = none
 # agent_proxy = "http://127.0.0.1:4000/v1"       # -> --agent-proxy for gateway = true launches
 # ca_certs = ["/path/to/corp-root.pem"]          # -> --ca-cert (repeatable)
 # extra_domains = []                              # -> --extra-domain (repeatable)
+# allow_destinations = ["db.example.org:5432"]   # -> --allow-destination (repeatable)
 # allow_github = false
 
 [sandbox]

@@ -1099,6 +1099,9 @@ def test_invalid_provider_allow_list(catalogue_table: dict, message: str) -> Non
             {"actions": {"check": {"prompt": "x", "persona": "checker", "providers": []}}},
             "needs the action's own agent",
         ),
+        ({"network": {"allow_destinations": ["db.example.org"]}}, "db.example.org"),
+        ({"network": {"allow_destinations": ["db.example.org:65536"]}}, "65536"),
+        ({"network": {"allow_destinations": ["[invalid]:9000"]}}, "invalid"),
     ],
 )
 def test_invalid_launcher_05_settings(data, error: str) -> None:
@@ -1112,9 +1115,11 @@ def test_launcher_05_settings() -> None:
             "profiles": {"pi": {"agent": "pi", "providers": ["anthropic"]}},
             "defaults": {"agent": "opencode", "providers": []},
             "actions": {"own": {"agent": "pi", "prompt": "x", "providers": ["openai"]}},
+            "network": {"allow_destinations": ["db.example.org:1", "[2001:db8::1]:65535"]},
         }
     )
     cfg.validate()
     assert cfg.profiles["pi"].providers == ["anthropic"]
     assert cfg.defaults.providers == []
     assert cfg.actions["own"].to_dict()["providers"] == ["openai"]
+    assert cfg.network.allow_destinations == ["db.example.org:1", "[2001:db8::1]:65535"]
