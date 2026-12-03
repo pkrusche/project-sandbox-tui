@@ -52,7 +52,11 @@ def test_catalogue_and_personas_example(tmp_path: Path) -> None:
 
 
 def test_security_levels_example(tmp_path: Path) -> None:
-    (block,) = toml_blocks(section("configuration.md", "## Security levels"))
+    firewall, block = toml_blocks(section("configuration.md", "## Security levels"))
+    firewall_cfg = load_pair(tmp_path / "firewall", "", firewall)
+    assert firewall_cfg.security.level == 2
+    assert firewall_cfg.profiles["pi"].providers == ["anthropic"]
+    assert firewall_cfg.network.allow_destinations == ["db.example.org:5432"]
     project, global_text = block.split("# ~/.config/project-sandbox-tui/config.toml")
     cfg = load_pair(tmp_path, global_text, project)
     assert (cfg.security.level, cfg.security.egress) == (3, "sidecar")

@@ -14,6 +14,13 @@ All notable changes to this project are documented in this file.
   domains on TCP 443 at public addresses and limits the GitHub allowance to
   HTTPS endpoints.
 
+### Added
+
+- Direct firewall launches can configure Anthropic or OpenAI with `providers`.
+  Add the setting to existing Pi and OpenCode profiles that need a model
+  provider. Level 2 also supports `network.allow_destinations` for public
+  host and port pairs.
+
 ## [0.4.0] - 2026-11-24
 
 ### Added

@@ -118,3 +118,11 @@ or downloads preserve the previous catalog. The form warns if it is missing or
 over 30 days old.
 
 See [state storage](configuration.md#state-directory) for the catalog location.
+## Firewall provider access
+
+Direct Pi and OpenCode sessions can admit Anthropic or OpenAI through the
+launcher firewall with the profile's `providers` list. For example, set
+`providers = ["openai"]` for an OpenAI model. The Custom launch form offers
+the same choice. Gateway sessions use the configured gateway endpoint, and
+persona launches derive any firewall providers from their catalogue row.
+

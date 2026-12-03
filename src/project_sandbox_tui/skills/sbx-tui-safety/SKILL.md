@@ -20,6 +20,9 @@ See the [security levels and global-only settings](https://github.com/pkrusche/p
 With project-sandbox 0.5, firewall extra domains allow public addresses on
 TCP port 443. The GitHub allowance covers HTTPS endpoints. Pi, OpenCode and
 Bash have no implicit model-provider access through the firewall.
+For a direct firewall launch, choose only the providers the task needs.
+Each configured provider becomes available to every process in the sandbox.
+
 
 | Scenario | Decision to make with the owner |
 | --- | --- |

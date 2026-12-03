@@ -47,6 +47,10 @@ In firewall mode, extra domains allow public addresses over TCP 443.
 `network.allow_github` permits GitHub HTTPS endpoints. Pi, OpenCode and Bash
 have no implicit model provider in the firewall. Gateway profiles use their
 configured gateway endpoint.
+For direct Pi, OpenCode or Bash firewall access, set the profile's
+`providers` to the required vendors from `anthropic` and `openai`. An empty
+list deliberately selects neither. At level 2, use
+`network.allow_destinations` for public host and port pairs.
 
 ## Choose one image source
 

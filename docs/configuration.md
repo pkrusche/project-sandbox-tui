@@ -225,6 +225,7 @@ extra_args = ["--memory=16g"]
 | `fast` | Fast mode for Codex or Claude; requires project-sandbox ≥ 0.3.1 | `false` |
 | `gateway` | Launch through the [agent gateway](#agent-gateway) (`pi`, `opencode` or `bash`) | `false` |
 | `extra_args` | Additional project-sandbox arguments, as an array of strings | `[]` |
+| `providers` | Firewall model providers to admit, chosen from `anthropic` and `openai` | Unset |
 
 Agent and runtime names are checked for form when the configuration loads
 (lowercase letters, digits and dashes), not against a fixed list. Which agents,
@@ -374,8 +375,8 @@ flags:
 | Level | Flags |
 | --- | --- |
 | 1 | `--no-firewall` |
-| 2 | `--egress=firewall`, `--extra-domain` for the package sources of `project.build` and then each `network.extra_domains` entry, and `--allow-github` with `network.allow_github` |
-| 3 | the egress backend only: `--egress=sidecar`, or `--egress=firewall` with no extra domains |
+| 2 | `--egress=firewall`, public HTTPS package sources and `network.extra_domains`, configured `network.allow_destinations`, optional GitHub HTTPS access and the launch's providers |
+| 3 | `--egress=sidecar` or `--egress=firewall` for agent API access, with the launch's providers in firewall mode |
 | 4 | level 3 plus `--vcs-access=read-only` |
 | 5 | level 3 plus `--vcs-access=hidden` |
 
@@ -393,6 +394,28 @@ to GitHub endpoints. Git over SSH and GitHub's published IP ranges stay
 outside that allowance. In firewall mode the launcher admits the built-in
 provider for Claude, Codex and Copilot. Pi, OpenCode and Bash have no
 implicit model provider. A gateway launch reaches the gateway endpoint.
+
+A direct Pi, OpenCode or Bash launch can enable Anthropic or OpenAI with
+`providers` in its profile or Custom form. The key also works in `[defaults]`
+and in main-config actions with their own `agent`. Persona launches resolve
+providers from the selected catalogue row. A level 2 launch or a launch with
+no level can also admit public `HOST:PORT` destinations from
+`network.allow_destinations`. Use brackets around IPv6 addresses. When an
+Internet proxy is configured, it controls which destinations are reachable.
+The provider flags apply only to direct firewall launches. A queued job keeps
+its saved providers. Requeue older jobs after adding providers to their profile.
+
+```toml
+[profiles.pi]
+agent = "pi"
+providers = ["anthropic"]
+
+[network]
+allow_destinations = ["db.example.org:5432"]
+
+[security]
+level = 2
+```
 
 ```toml
 # .project-sandbox-tui.toml
@@ -507,6 +530,7 @@ build_proxy = ""                               # --build-proxy (image builds)
 build_no_proxy = []                            # --build-no-proxy …
 build_ca_certs = []                            # --build-ca-cert …
 extra_domains = []                             # --extra-domain …; level 2 only with [security]
+allow_destinations = []                       # HOST:PORT; level 2 only with [security]
 allow_github = false                           # level 2 only with [security]
 no_firewall = false                            # ignored with [security]
 
