@@ -706,3 +706,21 @@ def test_doctor_survives_unreadable_workflow_files(tmp_path: Path) -> None:
     path.write_bytes(b"\xff\xfe")
     checks = check_config(config.load(tmp_path), tmp_path)
     assert any(check.status == "warn" and "spec.toml" in check.detail for check in checks)
+
+
+def test_doctor_reports_direct_profiles_with_missing_providers(home: Path) -> None:
+    cfg = Config()
+    cfg.defaults.agent = "opencode"
+    cfg.profiles = {
+        "local": AgentProfile(agent="pi"),
+        "none": AgentProfile(agent="pi", providers=[]),
+        "gateway": AgentProfile(agent="opencode", gateway=True, model="model"),
+        "shell": AgentProfile(agent="bash"),
+        "ollama": AgentProfile(agent="pi", extra_args=["--pi-ollama"]),
+    }
+    checks = doctor.check_agent_selections(cfg, discovered(), home=home)
+    warnings = {check.name for check in checks if check.name.endswith(".providers")}
+    assert warnings == {"defaults.providers", "profiles.local.providers"}
+    cfg.network.internet_proxy = "http://proxy:3128"
+    checks = doctor.check_agent_selections(cfg, discovered(), home=home)
+    assert not any(check.name.endswith(".providers") for check in checks)

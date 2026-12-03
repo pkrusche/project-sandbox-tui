@@ -608,6 +608,7 @@ def _selections(
                 effort=d.effort,
                 fast=d.fast,
                 gateway=d.gateway and d.agent in GATEWAY_AGENTS,
+                providers=d.providers,
             ),
         )
     ]
@@ -629,7 +630,12 @@ def _selections(
                 (
                     key,
                     AgentProfile(
-                        setup.agent, setup.model, setup.effort, setup.fast, gateway=setup.gateway
+                        setup.agent,
+                        setup.model,
+                        setup.effort,
+                        setup.fast,
+                        gateway=setup.gateway,
+                        providers=action.providers,
                     ),
                 )
             )
@@ -671,6 +677,25 @@ def check_agent_selections(
     for key, profile in selections:
         agent = profile.agent
         extra = [*cfg.sandbox.extra_args, *profile.extra_args]
+        explicit_agent = key == "defaults" or key.startswith("profiles.")
+        if key.startswith("actions."):
+            explicit_agent = bool(cfg.actions[key.removeprefix("actions.")].agent)
+        if (
+            explicit_agent
+            and agent in ("pi", "opencode")
+            and not profile.gateway
+            and profile.providers is None
+            and not cfg.network.internet_proxy
+            and not any(arg == "--pi-ollama" or arg.startswith("--pi-ollama=") for arg in extra)
+        ):
+            checks.append(
+                Check(
+                    f"{key}.providers",
+                    "warn",
+                    f"no firewall model provider is selected for {agent}",
+                    f'add {key}.providers = ["anthropic"], ["openai"], or [] for no provider',
+                )
+            )
         if cfg.sandbox.no_forward_credentials:
             extra.append("--no-forward-credentials")
         if caps.discovered and agent not in caps.agents:
