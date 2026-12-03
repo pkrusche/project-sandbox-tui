@@ -3070,20 +3070,26 @@ class SandboxTUI(App[None]):
 
         body = (
             "\n".join(fresh)
-            + "\n\nEach gets SIGINT, so project-sandbox can commit its work and close "
-            "the session. Pressing x again escalates without asking."
+            + "\n\nEach gets a graceful stop request. Pressing x again escalates without asking."
         )
         self.push_screen(ConfirmScreen(f"cancel {len(fresh)} runs?", body, "cancel"), decided)
 
-    def _cancel(self, chosen: dict[str, tuple[JobRecord | None, set[str]]]) -> None:
+    @work(group="cancel")
+    async def _cancel(self, chosen: dict[str, tuple[JobRecord | None, set[str]]]) -> None:
         for name, (job, task_ids) in chosen.items():
             # Running tasks first: a finished run's status should not hide them.
             messages = self.tasks.cancel(name, only=task_ids) if task_ids else []
             if job is not None and (not task_ids or job.running):
-                message, forgotten = self.jobs.cancel_selected(job, self.sessions)
-                messages.append(message)
-                if forgotten:
-                    self._record_forgotten(job)
+                try:
+                    message, forgotten = await asyncio.to_thread(
+                        self.jobs.cancel_selected, job, self.sessions
+                    )
+                except OSError as exc:
+                    self.notify(f"{name}: could not update the run record: {exc}", severity="error")
+                else:
+                    messages.append(message)
+                    if forgotten:
+                        self._record_forgotten(job)
             for message in messages or [f"{name}: nothing to cancel"]:
                 self.notify(message)
         self._render_table()

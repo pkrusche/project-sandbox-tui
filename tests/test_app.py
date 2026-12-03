@@ -3742,6 +3742,52 @@ def test_help_summarizes_multi_line_commands() -> None:
     assert _summary_line("scripts/test.sh") == "scripts/test.sh"
 
 
+def test_run_phase_and_stop_worker_stay_responsive(
+    repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+    import threading
+
+    from project_sandbox_tui.jobs import JobRecord, _now
+    from project_sandbox_tui.sandbox import LaunchSpec
+
+    entered, release = threading.Event(), threading.Event()
+
+    def stop_session(_manager: JobManager, _session: str) -> str:
+        entered.set()
+        assert release.wait(10)
+        return "stopping"
+
+    monkeypatch.setattr(JobManager, "_stop_session", stop_session)
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        job = JobRecord(
+            "feature/x",
+            LaunchSpec("feature/x", "claude"),
+            os.getpid(),
+            _now(),
+            session_id="sid",
+            phase="preparing",
+        )
+        app.jobs.save(job)
+        await app.refresh_data()
+        await pilot.press("j")
+        assert "preparing" in app._job_details(job)[0]
+        assert "preparing" in next(row for row in app.visible_rows() if row.job).status()[2]
+        try:
+            await pilot.press("x")
+            await wait_until(pilot, entered.is_set)
+            await pilot.press("k")
+            assert app.selected_branch_name() != job.branch
+        finally:
+            release.set()
+        await wait_until(
+            pilot, lambda: any("still stopping" in str(item.message) for item in app._notifications)
+        )
+
+    run_app(repo, fake_cfg(), scenario)
+
+
 def test_notifications_include_failure_stage(
     repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch
 ) -> None:
