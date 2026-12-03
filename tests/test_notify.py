@@ -26,6 +26,14 @@ def test_template_passes_text_as_script_argument() -> None:
     assert argv == ["sh", "-c", 'notify-send sbx "$1"', "sh", message]
 
 
+def test_findings_with_a_workspace_path_are_one_notification_argument() -> None:
+    from project_sandbox_tui.findings import Findings
+
+    findings = Findings(capture_status="failed", workspace_path="/worktree/move [draft]")
+    argv = notify.notification_argv("job", findings.note, "notify {title} {message}")
+    assert argv == ["notify", "job", "work not captured, workspace kept at /worktree/move [draft]"]
+
+
 @pytest.mark.parametrize(
     ("system", "available", "expected"),
     [

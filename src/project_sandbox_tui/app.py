@@ -866,16 +866,20 @@ class SandboxTUI(App[None]):
             detail += f" · {job.feedback_detail()}"
         if job.failure_stage:
             detail += f" · failed during {job.failure_stage}"
+        if job.findings.note:
+            detail += f" · {job.findings.note}"
         severity: SeverityLevel = (
             "information"
             if job.status == "completed"
             and (not job.feedback_path or job.reported_outcome == "success")
+            and not job.findings.note
             else "warning"
         )
         self.notify(
             f"{job.branch}: {job.status.replace('_', ' ')} — {detail}",
             severity=severity,
             timeout=10,
+            markup=False,
         )
         notify.send(title, detail, self.cfg.ui.notify_command)
         if self.cfg.ui.bell:

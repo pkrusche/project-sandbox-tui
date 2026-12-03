@@ -3789,12 +3789,13 @@ def test_run_phase_and_stop_worker_stay_responsive(
     run_app(repo, fake_cfg(), scenario)
 
 
-def test_notifications_include_failure_stage(
+def test_notifications_include_findings_and_failure_stage(
     repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from unittest.mock import Mock
 
     from project_sandbox_tui import notify
+    from project_sandbox_tui.findings import ConfigChange, Findings
     from project_sandbox_tui.jobs import JobRecord, _now
     from project_sandbox_tui.sandbox import LaunchSpec
 
@@ -3807,12 +3808,31 @@ def test_notifications_include_failure_stage(
             LaunchSpec("feature/x", "claude"),
             0,
             _now(),
+            status="completed",
+            findings=Findings(
+                config_changes=(
+                    ConfigChange("workspace", ".vscode/tasks.json", "modified"),
+                    ConfigChange("workspace", ".claude/settings.json", "modified"),
+                )
+            ),
+        )
+        app.jobs.save(job)
+        await app.refresh_data()
+        await wait_until(pilot, lambda: send.call_count == 1)
+        toast = next(item for item in app._notifications if "2 config changes" in item.message)
+        assert toast.severity == "warning"
+        assert "2 config changes" in send.call_args.args[1]
+        job = JobRecord(
+            "feature/x",
+            LaunchSpec("feature/x", "claude"),
+            0,
+            _now(),
             status="failed",
             failure_stage="build",
         )
         app.jobs.save(job)
         await app.refresh_data()
-        await wait_until(pilot, lambda: send.call_count == 1)
+        await wait_until(pilot, lambda: send.call_count == 2)
         assert "failed during build" in send.call_args.args[1]
 
     run_app(repo, fake_cfg(), scenario)
