@@ -28,6 +28,7 @@ from typing import Any, Literal
 
 from project_sandbox_tui import capabilities, feedback, feedback_transport, security
 from project_sandbox_tui.config import Config, ConfigError, private_dir, repo_state_dir
+from project_sandbox_tui.findings import Findings
 from project_sandbox_tui.processes import reap_later
 from project_sandbox_tui.sandbox import (
     LaunchSpec,
@@ -138,6 +139,7 @@ class JobRecord:
     phase: str = ""
     outcome: str = ""
     failure_stage: str = ""
+    findings: Findings = field(default_factory=Findings)
     runner_summary_path: str = ""
     stop_requested: bool = False
 
@@ -234,6 +236,7 @@ class JobRecord:
             "phase": self.phase,
             "outcome": self.outcome,
             "failure_stage": self.failure_stage,
+            "findings": self.findings.to_dict(),
             "runner_summary_path": self.runner_summary_path,
             "stop_requested": self.stop_requested,
             "run_id": self.run_id,
@@ -278,6 +281,7 @@ class JobRecord:
             phase=safe_session_text(raw.get("phase")),
             outcome=safe_session_text(raw.get("outcome")),
             failure_stage=safe_session_text(raw.get("failure_stage")),
+            findings=Findings.from_dict(raw.get("findings")),
             runner_summary_path=str(raw.get("runner_summary_path") or ""),
             stop_requested=raw.get("stop_requested") is True,
             run_id=str(raw.get("run_id") or ""),
@@ -911,6 +915,10 @@ class JobManager:
         if type(version) is int and version >= 2:
             job.outcome = safe_session_text(summary.get("outcome"))
             job.failure_stage = safe_session_text(summary.get("failure_stage"))
+            if not job.host:
+                job.findings = Findings.from_summary(summary)
+                if job.mode == "interactive" and (job.failure_stage or job.findings.note):
+                    job.notified = False
 
     @staticmethod
     def _session_for(

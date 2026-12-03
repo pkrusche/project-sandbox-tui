@@ -196,6 +196,15 @@ def main() -> int:
     )
     record_path.write_text(json.dumps(record))
     if args.json_summary:
+        capture = "captured" if args.branch else "not_applicable"
+        if match := re.search(r"capture:(captured|failed|unknown)", prompt):
+            capture = match[1]
+        config_changes = []
+        if "config-change" in prompt:
+            config_changes = [
+                {"tree": "workspace", "path": ".vscode/tasks.json", "kind": "modified"}
+            ]
+        cleanup_errors = ["remove sandbox"] if "cleanup-error" in prompt else []
         Path(args.json_summary).write_text(
             json.dumps(
                 {
@@ -209,6 +218,14 @@ def main() -> int:
                     "exit_code": code,
                     "outcome": outcome,
                     "failure_stage": "build" if "build-error" in prompt else None,
+                    "capture": {"status": capture},
+                    "config_changes": config_changes,
+                    "cleanup_errors": cleanup_errors,
+                    "finalization_status": "failed"
+                    if cleanup_errors or capture == "failed"
+                    else "unknown"
+                    if capture == "unknown"
+                    else "completed",
                     "isolation": isolation,
                 }
             )

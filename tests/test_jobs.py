@@ -1189,3 +1189,34 @@ def test_unknown_session_id_and_timed_out_stop(
     assert jobs._stop_session("sid") == "unresolved"
     assert run.call_args.args[0] == ["project-sandbox", "sessions", "stop", "sid"]
     assert run.call_args.kwargs["timeout"] == 15
+
+
+def test_findings_are_bounded_and_round_trip(tmp_path: Path) -> None:
+    jobs = JobManager(tmp_path, Config())
+    summary = tmp_path / "summary.json"
+    job = JobRecord("topic", bg("topic", "go"), 0, "", summary_path=str(summary))
+    summary.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "exit_code": 0,
+                "capture": {"status": "unknown"},
+                "cleanup_errors": ["error"] * 12,
+                "config_changes": [
+                    {"tree": "workspace", "path": ".vscode/tasks.json\x1b", "kind": "modified"}
+                ]
+                * 500,
+                "workspace_path": "X" * 350,
+            }
+        )
+    )
+    jobs.save(job)
+    (finished,) = jobs.refresh({})
+    findings = JobRecord.from_dict(finished.to_dict()).findings
+    assert len(findings.config_changes) == 50 and findings.omitted_changes == 450
+    assert len(findings.cleanup_errors) == 10 and findings.omitted_errors == 2
+    assert len(findings.workspace_path) == 300
+    first = findings.config_changes[0]
+    assert (first.tree, first.path, first.kind) == ("workspace", ".vscode/tasks.json", "modified")
+    assert "capture could not be verified" in findings.note
+    assert findings == finished.findings
