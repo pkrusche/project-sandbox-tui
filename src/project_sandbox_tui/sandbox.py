@@ -159,7 +159,7 @@ def gateway_model(agent: str, model: str) -> str:
     """The ``--model`` project-sandbox accepts for a gateway launch.
 
     OpenCode must name the generated ``agent-proxy`` provider; Pi adds that prefix
-    itself and bash receives the plain ID (checked against project-sandbox 0.4.1).
+    itself and bash receives the plain ID.
     """
     if agent == "opencode" and model and not model.startswith(GATEWAY_MODEL_PREFIX):
         return GATEWAY_MODEL_PREFIX + model

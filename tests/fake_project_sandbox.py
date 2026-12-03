@@ -35,6 +35,9 @@ def path_for(repo: Path, branch: str, root: str | None) -> Path:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--version"]:
+        print("project-sandbox 0.5.0")
+        return 0
     p = argparse.ArgumentParser()
     p.add_argument("project")
     p.add_argument("base_image", nargs="?")

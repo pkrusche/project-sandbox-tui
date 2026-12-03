@@ -47,7 +47,7 @@ from project_sandbox_tui.vcs import Branch, VcsError, detect, main_branch
 
 # The jj release CI tests against; older ones may lack template keywords or flags.
 TESTED_JJ = (0, 46, 0)
-MIN_PROJECT_SANDBOX = (0, 4, 1)
+MIN_PROJECT_SANDBOX = (0, 5, 0)
 
 Status = Literal["ok", "warn", "fail"]
 MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗"}
@@ -174,9 +174,13 @@ def check_project_sandbox(cfg: Config, runner: Runner) -> Check:
             f"{cmd[0]} not found on PATH",
             "uv tool install project-sandbox, or set sandbox.command",
         )
-    version = parse_version(out) if code == 0 else None
-    if version is None:
+    if code != 0:
         return Check("project-sandbox", "fail", f"`{shown} --version` failed: {_last_line(out)}")
+    version = parse_version(out)
+    if version is None:
+        return Check(
+            "project-sandbox", "warn", f"could not read the version from `{shown} --version`"
+        )
     if version < MIN_PROJECT_SANDBOX:
         return Check(
             "project-sandbox",

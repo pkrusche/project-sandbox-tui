@@ -30,7 +30,7 @@ def runner(responses: Mapping[str, tuple[int, str] | None]) -> doctor.Runner:
 
 HEALTHY = {
     "jj --version": (0, "jj 0.46.0-7d382314"),
-    "project-sandbox --version": (0, "project-sandbox 0.4.1"),
+    "project-sandbox --version": (0, "project-sandbox 0.5.0"),
     "project-sandbox --help": (0, "--mount MOUNT"),
     "docker info": (0, "Server Version: 27"),
 }
@@ -60,7 +60,7 @@ def test_healthy(repo: Path) -> None:
     checks = by_name(doctor.run_checks(repo, runner=runner(HEALTHY), which=lambda c: f"/bin/{c}"))
     for name in ("jj", "repository", "project-sandbox", "container runtime"):
         assert checks[name].status == "ok", checks[name]
-    assert checks["project-sandbox"].detail == "0.4.1 (project-sandbox)"
+    assert checks["project-sandbox"].detail == "0.5.0 (project-sandbox)"
     assert "image" not in checks and "project config" not in checks
     assert checks["comparisons to main"].status == "ok"
 
@@ -101,8 +101,9 @@ def test_jj_versions(output: str | None, status: str) -> None:
 @pytest.mark.parametrize(
     ("response", "status", "text"),
     [
-        ((0, "project-sandbox 0.4.1"), "ok", "0.4.1"),
-        ((0, "project-sandbox 0.4.0"), "fail", "too old"),
+        ((0, "project-sandbox 0.5.0"), "ok", "0.5.0"),
+        ((0, "project-sandbox 0.4.2"), "fail", "0.4.2 is too old; sbx-tui needs 0.5.0"),
+        ((0, "version unknown"), "warn", "could not read the version"),
         ((1, "Traceback\nboom"), "fail", "boom"),
         (None, "fail", "not found"),
     ],
