@@ -333,7 +333,13 @@ def test_commit_review_provider_and_history_isolation(tmp_path: Path) -> None:
     cfg.commit_review.profile = "review"
     cfg.security.egress = "firewall"
     cfg.network.allow_destinations = ["example.org:8080"]
+    cfg.sandbox.persist_agent_history = True
     cfg.profiles["review"] = AgentProfile(agent="opencode", providers=["openai"])
     argv = summary_argv(cfg, tmp_path)
     assert "--allow-openai" in argv and "--egress=firewall" in argv
     assert not any(arg.startswith("--allow-destination") for arg in argv)
+    cfg.profiles["review"] = AgentProfile(agent="claude", persist_agent_history=True)
+    assert "--persist-agent-history" not in summary_argv(cfg, tmp_path)
+    cfg.profiles["review"].extra_args = ["--persist-agent-history"]
+    with pytest.raises(ConfigError, match="incompatible with isolated commit review"):
+        summary_argv(cfg, tmp_path)
