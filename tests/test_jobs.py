@@ -991,3 +991,20 @@ def test_correlation_prefers_newest_caller_and_rejects_stale_summary(repo: Path)
     assert jobs.refresh({"topic": foreign}, records=[latest, earlier, foreign]) == []
     stored = jobs.jobs["topic"]
     assert (stored.session_id, stored.phase, stored.session_seen) == ("latest", "preparing", True)
+
+
+def test_preparing_external_session_reserves_bookmark(repo: Path) -> None:
+    rec = SessionRecord(
+        "outside",
+        "",
+        str(repo),
+        "",
+        "claude",
+        "running",
+        os.getpid(),
+        "",
+        phase="preparing",
+        bookmark="topic",
+    )
+    sessions = running_by_branch([rec], repo, ["topic"], None)
+    assert "outside" in (JobManager(repo, Config()).busy_reason("topic", sessions) or "")

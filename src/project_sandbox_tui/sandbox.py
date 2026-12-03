@@ -452,7 +452,7 @@ def running_by_branch(
     branches: list[str],
     worktree_dir: Path | None,
 ) -> dict[str, SessionRecord]:
-    """Map branch name → running session, matching on the workspace path.
+    """Map branch name → newest running session, including accepted sessions.
 
     A session whose workspace is the repository itself (started without
     ``--branch``) belongs to the working copy.
@@ -460,11 +460,21 @@ def running_by_branch(
     by_path = {str(workspace_path(repo, name, worktree_dir).resolve()): name for name in branches}
     by_path[str(repo.resolve())] = WORKING_COPY
     out: dict[str, SessionRecord] = {}
+    root = str(repo.resolve())
     for rec in records:
-        if not rec.running or not rec.workspace_path:
+        if not rec.running:
             continue
-        name = by_path.get(str(Path(rec.workspace_path).resolve()))
-        if name is not None:
+        if rec.workspace_path:
+            name = by_path.get(str(Path(rec.workspace_path).resolve()))
+        elif (
+            rec.bookmark in branches
+            and rec.project_path
+            and str(Path(rec.project_path).resolve()) == root
+        ):
+            name = rec.bookmark
+        else:
+            name = None
+        if name is not None and (name not in out or rec.started_at >= out[name].started_at):
             out[name] = rec
     return out
 

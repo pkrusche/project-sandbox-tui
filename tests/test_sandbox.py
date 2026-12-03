@@ -429,3 +429,5 @@ def test_preparing_and_legacy_session_records(repo: Path, tmp_path: Path) -> Non
         "topic",
     )
     assert old.caller_id == old.phase == ""
+    assert running_by_branch([new, old], repo, ["topic"], None) == {"topic": new}
+    assert running_by_branch([new], tmp_path, ["topic"], None) == {}
