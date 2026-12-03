@@ -44,10 +44,10 @@ history screen shows them later.
 `capture.status` is `failed`. `unknown` is shown as a warning and does not
 block, because the launcher uses it when it cannot verify the tip, which also
 happens for runs that changed nothing.
-*Alternative:* block on `unknown` too. Not chosen until the integration check
-(task 4.2) shows which status the launcher reports when it skips capture for a
-nested repository; if that is `unknown`, the rule is extended to
-`unknown` with a kept workspace.
+*Alternative:* block on `unknown` too. Not chosen: the integration check
+(task 4.2) showed that project-sandbox 0.5.0 reports `failed` when it skips
+capture for a nested repository and keeps the workspace for inspection, so the
+`failed` rule already blocks that case.
 
 ### D3 Config changes inform, they do not block
 The launcher reports changes in every VCS mode and restores repository config
