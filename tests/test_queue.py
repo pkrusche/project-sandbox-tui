@@ -37,6 +37,53 @@ def prompts(queue: TaskQueue, branch: str = "feature/x") -> list[str]:
     return [t.description for t in queue.get(branch).tasks]
 
 
+def test_related_queue_waits_and_retries_after_lookup_failure(
+    repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from project_sandbox_tui.sandbox import SessionRecord
+    from project_sandbox_tui.vcs import JjBackend
+    from tests.conftest import add_bookmark
+
+    add_bookmark(repo, "sibling", "sibling.txt", "sibling\n")
+    jobs = JobManager(repo, fake_cfg())
+    queue = TaskQueue(jobs.state_dir)
+    blocked = queue.add(prompt("blocked", "main"))
+    queue.add(prompt("sleep:0.2", "sibling"))
+    active = {"feature/x": SessionRecord("sid", "", str(repo), "", "bash", "running", 1, "")}
+    started = queue.dispatch(jobs, lambda: active, lambda _: None)
+    assert [job.branch for job in started] == ["sibling"]
+    assert queue.get("main").tasks[0].id == blocked.id
+    assert not queue.get("main").paused
+    wait_for(lambda: bool(jobs.refresh({})))
+    original = JjBackend.related_targets
+    monkeypatch.setattr(
+        JjBackend, "related_targets", lambda *args: (_ for _ in ()).throw(VcsError("temporary"))
+    )
+    assert queue.dispatch(jobs, lambda: active, lambda _: None) == []
+    assert queue.get("main").tasks[0].id == blocked.id
+    monkeypatch.setattr(JjBackend, "related_targets", original)
+    assert queue.dispatch(jobs, lambda: {}, lambda _: None)[0].queue_id == blocked.id
+
+
+def test_queue_retries_after_interactive_related_session_finishes(
+    repo: Path, fake_cfg: Callable[..., Config]
+) -> None:
+    jobs = JobManager(repo, fake_cfg())
+    queue = TaskQueue(jobs.state_dir)
+    task = queue.add(prompt("done", "feature/x"))
+    with jobs.interactive(LaunchSpec("main", "agent"), {}, argv=["agent"], host=True):
+        assert queue.dispatch(jobs, lambda: {}, lambda _: None) == []
+        assert queue.get("feature/x").tasks[0].id == task.id
+        # Workspace operations retain their exact-target busy semantics.
+        assert jobs.busy_reason("feature/x", {}) is None
+        with (
+            pytest.raises(BusyError, match="main.*ancestor"),
+            jobs.interactive(LaunchSpec("feature/x", "agent"), {}, argv=["agent"], host=True),
+        ):
+            pass
+    assert queue.dispatch(jobs, lambda: {}, lambda _: None)[0].queue_id == task.id
+
+
 @pytest.mark.parametrize("require_success", [False, True])
 def test_feedback_success_action_skips_uncaptured_work(
     repo: Path, fake_cfg: Callable[..., Config], require_success: bool
@@ -409,6 +456,10 @@ def test_queue_resumes_on_tui_restart(repo: Path, fake_cfg: Callable[..., Config
 def test_pause_is_per_bookmark_and_busy_sessions_wait(
     repo: Path, fake_cfg: Callable[..., Config]
 ) -> None:
+    from tests.conftest import add_bookmark
+
+    add_bookmark(repo, "a", "a.txt", "a\n")
+    add_bookmark(repo, "b", "b.txt", "b\n")
     jobs = JobManager(repo, fake_cfg())
     queue = TaskQueue(jobs.state_dir)
     queue.add(prompt("sleep:0.1", "a"))

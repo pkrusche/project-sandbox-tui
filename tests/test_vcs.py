@@ -11,6 +11,45 @@ from project_sandbox_tui import vcs
 from project_sandbox_tui.commit_summary import stage_patches
 
 
+def test_related_targets(repo: Path) -> None:
+    from tests.conftest import add_bookmark, jj
+
+    backend = vcs.detect(repo)
+    jj(repo, "bookmark", "create", "alias", "-r", "main")
+    add_bookmark(repo, "sibling", "sibling.txt", "sibling\n")
+    jj(repo, "new", "feature/x")
+    jj(repo, "bookmark", "create", "grandchild", "-r", "@")
+    assert backend.related_targets("main", {"alias", "grandchild"}) == {
+        "alias": "same revision",
+        "grandchild": "descendant",
+    }
+    assert backend.related_targets("grandchild", {"main", "@", "sibling"}) == {
+        "@": "same revision",
+        "main": "ancestor",
+    }
+    with pytest.raises(vcs.VcsError, match="cannot resolve"):
+        backend.related_targets("main", {"missing"})
+
+
+def test_related_targets_merge_and_conflict(repo: Path) -> None:
+    from tests.conftest import add_bookmark, jj
+
+    add_bookmark(repo, "left", "left.txt", "left\n")
+    add_bookmark(repo, "right", "right.txt", "right\n")
+    jj(repo, "new", "left", "right")
+    jj(repo, "bookmark", "create", "merge", "-r", "@")
+    backend = vcs.detect(repo)
+    assert backend.related_targets("merge", {"left", "right"}) == {
+        "left": "ancestor",
+        "right": "ancestor",
+    }
+    operation = jj(repo, "op", "log", "--no-graph", "-n", "1", "-T", "id").strip()
+    jj(repo, "bookmark", "move", "main", "--to", "left")
+    jj(repo, "--at-op", operation, "bookmark", "move", "main", "--to", "right")
+    with pytest.raises(vcs.VcsError, match="cannot resolve"):
+        backend.related_targets("merge", {"main"})
+
+
 def test_detect_and_list(repo: Path) -> None:
     backend = vcs.detect(repo / ".")
     assert backend.root == repo.resolve()

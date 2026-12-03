@@ -34,6 +34,69 @@ def bg(branch: str, prompt: str) -> LaunchSpec:
     return LaunchSpec(branch=branch, agent="claude", mode="background", prompt_text=prompt)
 
 
+def test_related_external_session_is_repository_scoped(repo: Path, tmp_path: Path) -> None:
+    records = [
+        SessionRecord(
+            "local", "", str(repo), "", "bash", "running", os.getpid(), "", bookmark="feature/x"
+        ),
+        SessionRecord(
+            "foreign", "", str(tmp_path), "", "bash", "running", os.getpid(), "", bookmark="main"
+        ),
+    ]
+    sessions = running_by_branch(records, repo, ["@", "main", "feature/x"], None)
+    assert set(sessions) == {"feature/x"}
+    jobs = JobManager(repo, Config())
+    assert "descendant" in (jobs._launch_busy_reason("main", sessions) or "")
+    assert jobs._launch_busy_reason("main", {}) is None
+
+
+@pytest.mark.parametrize("mode", ["background", "interactive", "host", "external"])
+def test_related_session_blocks_each_launch_mode(
+    repo: Path, fake_cfg: Callable[..., Config], mode: str
+) -> None:
+    jobs = JobManager(repo, fake_cfg())
+    session = SessionRecord(
+        "sid", "", str(repo), "", "bash", "running", os.getpid(), "", bookmark="feature/x"
+    )
+    sessions = {"feature/x": session}
+    spec = bg("main", "test")
+    with pytest.raises(BusyError, match="feature/x.*descendant"):
+        if mode == "background":
+            jobs.start_background(spec, sessions)
+        elif mode == "external":
+            jobs.record_external(spec, ["agent"], sessions)
+        else:
+            with jobs.interactive(spec, sessions, argv=["agent"], host=mode == "host"):
+                pass
+
+
+@pytest.mark.parametrize(
+    ("targets", "count"), [(("main", "feature/x"), 1), (("feature/x", "sibling"), 2)]
+)
+def test_related_reservations_are_serialized(
+    repo: Path, fake_cfg: Callable[..., Config], targets: tuple[str, str], count: int
+) -> None:
+    from threading import Barrier
+
+    from tests.conftest import add_bookmark
+
+    add_bookmark(repo, "sibling", "sibling.txt", "sibling\n")
+    cfg = fake_cfg()
+    managers = [JobManager(repo, cfg), JobManager(repo, cfg)]
+    barrier = Barrier(2)
+
+    def start(index: int) -> bool:
+        barrier.wait()
+        try:
+            managers[index].start_background(bg(targets[index], "sleep:1"), {})
+            return True
+        except BusyError:
+            return False
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sum(pool.map(start, range(2))) == count
+
+
 @pytest.mark.parametrize(
     ("code", "status"),
     [

@@ -40,6 +40,7 @@ from project_sandbox_tui.sandbox import (
     safe_session_text,
     validate_launch_target,
 )
+from project_sandbox_tui.vcs import JjBackend, VcsError
 
 Status = Literal[
     "running", "completed", "failed", "rate_limited", "timeout", "interrupted", "orphaned"
@@ -478,6 +479,25 @@ class JobManager:
             return f"{branch} already has a running project-sandbox session {rec.session_id}"
         return None
 
+    def _launch_busy_reason(self, branch: str, sessions: SessionSource) -> str | None:
+        try:
+            records = sessions if isinstance(sessions, dict) else sessions()
+        except (VcsError, OSError) as exc:
+            return f"{branch}: cannot check active sessions: {exc}"
+        if reason := self._busy_reason(branch, records):
+            return reason
+        active = {name for name, job in self.jobs.items() if job.running} | set(records)
+        if not active:
+            return None
+        try:
+            related = JjBackend(self.repo).related_targets(branch, active)
+        except (VcsError, OSError) as exc:
+            return f"{branch}: cannot check active session relationships: {exc}"
+        if related:
+            name, relationship = next(iter(related.items()))
+            return f"{branch}: active target {name} has relationship: {relationship}"
+        return None
+
     def running_count(self) -> int:
         return sum(1 for j in self.jobs.values() if j.running)
 
@@ -615,7 +635,7 @@ class JobManager:
                 records = ([current] if current else []) + self.history(spec.branch)
                 if previous := next((j for j in records if j.queue_id == queue_id), None):
                     return previous
-            reason = self._busy_reason(spec.branch, sessions)
+            reason = self._launch_busy_reason(spec.branch, sessions)
             if reason:
                 raise BusyError(reason)
             commit = base_commit() if base_commit else ""
@@ -700,7 +720,7 @@ class JobManager:
         """Hold the branch for the duration of an in-terminal session."""
         with self._locked():
             self.load()
-            reason = self._busy_reason(spec.branch, sessions)
+            reason = self._launch_busy_reason(spec.branch, sessions)
             if reason:
                 raise BusyError(reason)
             commit = base_commit() if base_commit else ""
@@ -821,7 +841,7 @@ class JobManager:
             build_argv(self.cfg, self.repo, spec)  # validate before staging resources
         with self._locked():
             self.load()
-            reason = self._busy_reason(spec.branch, sessions or {})
+            reason = self._launch_busy_reason(spec.branch, sessions or {})
             if reason:
                 raise BusyError(reason)
             commit = base_commit() if base_commit else ""

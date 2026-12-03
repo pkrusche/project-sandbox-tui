@@ -1900,7 +1900,7 @@ class SandboxTUI(App[None]):
 
         return self.queue.dispatch(
             self.jobs,
-            lambda: self._sessions_now(names),
+            self._launch_sessions_now,
             valid,
             self.backend._description_commit,
             self._task_outcome,
@@ -2159,7 +2159,7 @@ class SandboxTUI(App[None]):
                         self.queue.start(
                             spec,
                             self.jobs,
-                            lambda: self._sessions_now([spec.branch]),
+                            self._launch_sessions_now,
                             lambda: self.backend._description_commit(spec.branch),
                         )
                     ]
@@ -2254,7 +2254,7 @@ class SandboxTUI(App[None]):
                 job = session.enter_context(
                     self.jobs.interactive(
                         spec,
-                        lambda: self._sessions_now([spec.branch]),
+                        self._launch_sessions_now,
                         queue_id=task.id if task else "",
                         base_commit=partial(self.backend._description_commit, spec.branch)
                         if task
@@ -2320,7 +2320,7 @@ class SandboxTUI(App[None]):
             with reservation as task:
                 job = self.jobs.record_external(
                     spec,
-                    sessions=lambda: self._sessions_now([spec.branch]),
+                    sessions=self._launch_sessions_now,
                     queue_id=task.id if task else "",
                     base_commit=partial(self.backend._description_commit, spec.branch)
                     if task
@@ -2405,6 +2405,10 @@ class SandboxTUI(App[None]):
         return running_by_branch(
             read_sessions(self.sessions_dir), self.repo, names, self.worktree_dir
         )
+
+    def _launch_sessions_now(self) -> dict[str, SessionRecord]:
+        """Discover sessions for every current target at reservation time."""
+        return self._sessions_now([branch.name for branch in self.backend.list_branches()])
 
     def action_delete_bookmarks(self) -> None:
         """dd: delete the selected bookmarks, keeping their history; u restores them."""
@@ -2799,9 +2803,7 @@ class SandboxTUI(App[None]):
             spec = LaunchSpec(branch=name, agent=agent)
             mode = launchers.effective_mode(self.cfg.ui.terminal_mode())
             if mode != "inline":
-                job = self.jobs.record_external(
-                    spec, argv, lambda: self._sessions_now([name]), host=True
-                )
+                job = self.jobs.record_external(spec, argv, self._launch_sessions_now, host=True)
                 try:
                     launch = launchers.external_launch(
                         mode,
@@ -2823,9 +2825,7 @@ class SandboxTUI(App[None]):
                 self.call_later(self.refresh_data)
                 return
             with (
-                self.jobs.interactive(
-                    spec, lambda: self._sessions_now([name]), argv=argv, host=True
-                ) as job,
+                self.jobs.interactive(spec, self._launch_sessions_now, argv=argv, host=True) as job,
                 self._suspended(),
             ):
                 self._record_run(job)

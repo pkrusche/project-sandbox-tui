@@ -354,6 +354,36 @@ class JjBackend:
             self.root,
         )
 
+    def related_targets(self, target: str, active: Collection[str]) -> dict[str, str]:
+        """Return active targets equal to, ancestors of, or descendants of target."""
+        if not active:
+            return {}
+        commits = {branch.name: branch.commit for branch in self.list_branches()}
+        for name in {target, *active}:
+            if not commits.get(name):
+                raise VcsError(f"cannot resolve target {name!r} unambiguously")
+        requested = commit_revset(commits[target])
+        candidates = " | ".join(commit_revset(commits[name]) for name in active)
+
+        def matching(revset: str) -> set[str]:
+            return set(
+                self._jj("log", "--no-graph", "-r", revset, "-T", 'commit_id ++ "\\n"').splitlines()
+            )
+
+        ancestors = matching(f"({candidates}) & ancestors({requested})")
+        descendants = matching(f"({candidates}) & descendants({requested})")
+        return {
+            name: (
+                "same revision"
+                if commits[name] == commits[target]
+                else "ancestor"
+                if commits[name] in ancestors
+                else "descendant"
+            )
+            for name in sorted(active)
+            if commits[name] in ancestors or commits[name] in descendants
+        }
+
     def list_branches(self, *, compare_to_main: str | None = None) -> list[Branch]:
         """List local bookmarks, optionally comparing to configured/auto-detected main."""
         # Snapshot before reading bookmarks: edits to @ may also move a bookmark.
