@@ -3740,3 +3740,32 @@ def test_help_summarizes_multi_line_commands() -> None:
 
     assert _summary_line("\necho preparing\nscripts/test.sh\n") == "echo preparing …"
     assert _summary_line("scripts/test.sh") == "scripts/test.sh"
+
+
+def test_notifications_include_failure_stage(
+    repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from project_sandbox_tui import notify
+    from project_sandbox_tui.jobs import JobRecord, _now
+    from project_sandbox_tui.sandbox import LaunchSpec
+
+    send = Mock()
+    monkeypatch.setattr(notify, "send", send)
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        job = JobRecord(
+            "feature/x",
+            LaunchSpec("feature/x", "claude"),
+            0,
+            _now(),
+            status="failed",
+            failure_stage="build",
+        )
+        app.jobs.save(job)
+        await app.refresh_data()
+        await wait_until(pilot, lambda: send.call_count == 1)
+        assert "failed during build" in send.call_args.args[1]
+
+    run_app(repo, fake_cfg(), scenario)

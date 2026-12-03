@@ -864,6 +864,8 @@ class SandboxTUI(App[None]):
             detail += f" · exit {job.exit_code}"
         if job.feedback_path:
             detail += f" · {job.feedback_detail()}"
+        if job.failure_stage:
+            detail += f" · failed during {job.failure_stage}"
         severity: SeverityLevel = (
             "information"
             if job.status == "completed"
@@ -2551,6 +2553,8 @@ class SandboxTUI(App[None]):
         if job.running and job.phase and job.phase != "running":
             status += f" · {job.phase}"
         lines = [f"last run    {status}", f"agent       {job.spec.label()} · {job.mode}"]
+        if job.failure_stage:
+            lines.append(f"failure     {job.failure_stage}")
         if job.host:
             lines[-1] += " · host"
         if job.external:
