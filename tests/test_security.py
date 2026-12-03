@@ -347,3 +347,35 @@ def test_level_problems() -> None:
 def test_fallback_discovery_restricts_no_level() -> None:
     caps = caps_mod.fallback(["ps"], "missing")
     assert all(caps_mod.level_problems(caps, c.Config(), level) == [] for level in c.LEVELS)
+
+
+@pytest.mark.parametrize(
+    ("level", "egress", "gateway", "proxy", "no_firewall", "expected"),
+    [
+        (2, "sidecar", False, False, False, True),
+        (4, "firewall", False, False, False, True),
+        (3, "sidecar", False, False, False, False),
+        (2, "firewall", True, False, False, False),
+        (2, "firewall", False, True, False, False),
+        (1, "firewall", False, False, False, False),
+        (None, "sidecar", False, False, False, True),
+        (None, "firewall", False, False, True, False),
+    ],
+)
+def test_provider_flags_follow_egress(
+    tmp_path: Path, level, egress, gateway, proxy, no_firewall, expected
+) -> None:
+    cfg = c.Config()
+    cfg.project.base_image = "x"
+    cfg.security.egress = egress
+    cfg.network.internet_proxy = "http://proxy:3128" if proxy else ""
+    cfg.network.agent_proxy = "http://gateway:4000"
+    cfg.network.no_firewall = no_firewall
+    cfg.network.allow_destinations = ["db.example.org:5432"]
+    spec = LaunchSpec(
+        "feat", "pi", model="model", level=level, gateway=gateway, providers=("anthropic",)
+    )
+    argv = build_argv(cfg, tmp_path, spec)
+    assert ("--allow-anthropic" in argv) is expected
+    assert "--allow-openai" not in argv
+    assert ("--allow-destination=db.example.org:5432" in argv) is (level in (None, 2) and not proxy)

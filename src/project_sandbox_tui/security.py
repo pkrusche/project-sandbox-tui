@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from project_sandbox_tui.capabilities import Capabilities
 from project_sandbox_tui.config import Config
 
 if TYPE_CHECKING:
@@ -73,10 +74,46 @@ def effective_level(cfg: Config, spec: LaunchSpec) -> int | None:
     return spec.level or cfg.security.level or None
 
 
-def level_flags(cfg: Config, level: int, agent: str = "") -> list[str]:
+def _uses_firewall(cfg: Config, level: int | None, gateway: bool) -> bool:
+    if gateway or cfg.network.internet_proxy:
+        return False
+    if level is None:
+        return not cfg.network.no_firewall
+    return level == 2 or (level >= 3 and cfg.security.egress == "firewall")
+
+
+def provider_flags(
+    cfg: Config,
+    level: int | None,
+    providers: Sequence[str],
+    gateway: bool,
+    caps: Capabilities,
+) -> list[str]:
+    if not _uses_firewall(cfg, level, gateway):
+        return []
+    return [f"--allow-{p}" for p in dict.fromkeys(providers) if p in caps.provider_flags]
+
+
+def destination_flags(cfg: Config, caps: Capabilities) -> list[str]:
+    if cfg.network.internet_proxy or not caps.destination_flag:
+        return []
+    return [f"--allow-destination={d}" for d in cfg.network.allow_destinations]
+
+
+def level_flags(
+    cfg: Config,
+    level: int,
+    agent: str = "",
+    *,
+    providers: Sequence[str] = (),
+    gateway: bool = False,
+    caps: Capabilities | None = None,
+) -> list[str]:
     """Exactly the network and VCS flags ``level`` compiles to."""
     if level == 1:
         return ["--no-firewall"]
+    caps = caps or Capabilities()
+    provider_args = provider_flags(cfg, level, providers, gateway, caps)
     if level == 2:
         flags = ["--egress=firewall"]
         n = cfg.network
@@ -85,13 +122,13 @@ def level_flags(cfg: Config, level: int, agent: str = "") -> list[str]:
             flags += [f"--extra-domain={domain}" for domain in dict.fromkeys(domains)]
         if n.allow_github:
             flags.append("--allow-github")
-        return flags
+        return [*flags, *destination_flags(cfg, caps), *provider_args]
     flags = [f"--egress={cfg.security.egress}"]
     if level == 4:
         flags.append("--vcs-access=read-only")
     elif level == 5:
         flags.append("--vcs-access=hidden")
-    return flags
+    return [*flags, *provider_args]
 
 
 def level_hint(cfg: Config, level: int | None, agent: str = "") -> str:

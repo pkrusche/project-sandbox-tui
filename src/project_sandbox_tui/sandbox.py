@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from project_sandbox_tui import feedback_transport, security
+from project_sandbox_tui import capabilities, feedback_transport, security
 from project_sandbox_tui.config import (
     FAST_AGENTS,
     FIREWALL_PROVIDERS,
@@ -210,6 +210,8 @@ def build_argv(
     spec: LaunchSpec,
     run_paths: RunPaths | None = None,
     feedback_dir: Path | None = None,
+    *,
+    caps: capabilities.Capabilities | None = None,
 ) -> list[str]:
     """Return the full ``project-sandbox`` argv for ``spec``."""
     validate_launch_target(cfg, spec)
@@ -225,6 +227,7 @@ def build_argv(
 
     p, n, s = cfg.project, cfg.network, cfg.sandbox
     argv = [*cfg.sandbox_command(), str(repo.resolve())]
+    caps = caps or capabilities.cached(cfg.sandbox_command(), repo)
 
     # Values go in --flag=value form: a separate word starting with "-" (a remote
     # bookmark "-x", a prompt "--help") would be parsed as an option.
@@ -289,7 +292,9 @@ def build_argv(
         argv.append(f"--build-ca-cert={cfg.resolve_path(cert, repo)}")
     level = security.effective_level(cfg, spec)
     if level is not None:
-        argv += security.level_flags(cfg, level, spec.agent)
+        argv += security.level_flags(
+            cfg, level, spec.agent, providers=spec.providers, gateway=spec.gateway, caps=caps
+        )
     else:
         for domain in n.extra_domains:
             argv.append(f"--extra-domain={domain}")
@@ -297,6 +302,8 @@ def build_argv(
             argv.append("--allow-github")
         if n.no_firewall:
             argv.append("--no-firewall")
+        argv += security.destination_flags(cfg, caps)
+        argv += security.provider_flags(cfg, None, spec.providers, spec.gateway, caps)
 
     # credentials
     if s.no_forward_credentials:
