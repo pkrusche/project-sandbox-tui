@@ -228,13 +228,21 @@ def test_profile_editor_save_edit_and_cancel(repo: Path, fake_cfg: Callable[...,
         editor.query_one("#custom-model", Input).value = "saved-model"
         editor.query_one("#effort", CycleField).value = "high"
         editor.query_one("#fast", CycleField).value = "on"
+        editor.query_one("#providers", CycleField).value = "openai"
         editor.query_one("#extra-args", Input).value = "--new-flag 'unfinished"
         await pilot.press("ctrl+s")
         assert app.screen is editor and not config.project_config_path(repo).exists()
         editor.query_one("#extra-args", Input).value = "--new-flag 'a b'"
         await pilot.click("#save-profile")
         await pilot.pause()
-        expected = AgentProfile("codex", "saved-model", "high", True, ["--new-flag", "a b"])
+        expected = AgentProfile(
+            "codex",
+            "saved-model",
+            "high",
+            True,
+            ["--new-flag", "a b"],
+            providers=["openai"],
+        )
         assert app.cfg.profiles == {"Deep review": expected}
         assert config.load(repo).profiles == app.cfg.profiles
         assert not ProjectTrust.check(repo).needs_review

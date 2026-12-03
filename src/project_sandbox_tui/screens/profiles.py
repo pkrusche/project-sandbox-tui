@@ -86,6 +86,7 @@ class ProfilesScreen(ModalScreen[ProfileEdit | None]):
                 self.last,
                 resolve_launch_defaults(self.cfg, self.last),
                 extra_args=self.last.extra_args,
+                edit_profile=True,
             )
             with Horizontal(id="save-row"):
                 yield Static(
