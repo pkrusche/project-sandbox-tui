@@ -257,6 +257,15 @@ class OpLogScreen(Screen[None]):
             job = self.jobs.jobs.get(node.bookmark)
             if job is not None and (job.started_at != node.job or not state.is_current(node)):
                 job = None
+            if job is None:
+                job = next(
+                    (
+                        record
+                        for record in self.jobs.history(node.bookmark)
+                        if record.started_at == node.job
+                    ),
+                    None,
+                )
             command = node.command or (shlex.join(job.argv) if job else "")
             prompt = node.prompt
             if job and job.spec.prompt_text and not node.command:
@@ -268,6 +277,10 @@ class OpLogScreen(Screen[None]):
                     f"prompt      {prompt or '(not recorded)'}",
                 ]
             )
+            if job:
+                if job.failure_stage:
+                    lines.append(f"failure      {job.failure_stage}")
+                lines.extend(job.findings.lines())
         if not state.is_current(node):
             lines.append("bookmark    deleted since (its history is kept)")
         parents = [state.nodes[p] for p in node.parents if p in state.nodes]

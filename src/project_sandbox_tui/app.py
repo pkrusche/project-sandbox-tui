@@ -2563,6 +2563,7 @@ class SandboxTUI(App[None]):
         lines = [f"last run    {status}", f"agent       {job.spec.label()} · {job.mode}"]
         if job.failure_stage:
             lines.append(f"failure     {job.failure_stage}")
+        lines.extend(job.findings.lines())
         if job.host:
             lines[-1] += " · host"
         if job.external:

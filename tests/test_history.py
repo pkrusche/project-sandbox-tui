@@ -157,3 +157,32 @@ def test_unreadable_history_is_not_replaced(
         history.add("new")  # a convenience: not saved, but not lost either
     assert path.read_bytes() == saved
     assert PromptHistory(path).entries == ["saved"]
+
+
+def test_operation_history_loads_findings_for_archived_runs(tmp_path: Path) -> None:
+    from project_sandbox_tui.config import Config
+    from project_sandbox_tui.findings import ConfigChange, Findings
+    from project_sandbox_tui.jobs import JobManager, JobRecord
+    from project_sandbox_tui.opgraph import OpGraph
+    from project_sandbox_tui.sandbox import LaunchSpec
+    from project_sandbox_tui.screens.oplog import OpLogScreen
+
+    jobs = JobManager(tmp_path, Config())
+    graph = OpGraph(tmp_path / "graph.json")
+    job = JobRecord(
+        "topic",
+        LaunchSpec("topic", "codex"),
+        0,
+        "2026-01-01T00:00:00Z",
+        status="completed",
+        findings=Findings(
+            config_changes=(ConfigChange("workspace", ".claude/settings.json", "modified"),)
+        ),
+    )
+    with graph.transaction() as state:
+        node = state.add_run(job)
+    jobs.save(job)
+    assert jobs.clear("topic")
+    assert "workspace\n  .claude/settings.json (modified)" in OpLogScreen(graph, jobs)._details(
+        node
+    )
