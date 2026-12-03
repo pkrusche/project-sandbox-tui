@@ -1048,6 +1048,36 @@ def test_preparing_external_session_reserves_bookmark(repo: Path) -> None:
     assert "outside" in (JobManager(repo, Config()).busy_reason("topic", sessions) or "")
 
 
+@pytest.mark.parametrize(
+    ("result", "message"),
+    [(0, "stop confirmed"), (3, "still stopping"), (1, "stop it from its terminal")],
+)
+def test_external_stop_through_launcher(
+    tmp_path: Path,
+    fake_cfg: Callable[..., Config],
+    monkeypatch: pytest.MonkeyPatch,
+    result: int,
+    message: str,
+) -> None:
+    monkeypatch.setenv("SBX_FAKE_STOP_EXIT", str(result))
+    jobs = JobManager(tmp_path, fake_cfg())
+    job = JobRecord(
+        "topic",
+        LaunchSpec("topic", "claude"),
+        0,
+        "2026-01-01T00:00:00Z",
+        external=True,
+        session_id="abc",
+    )
+    jobs.save(job)
+    assert message in jobs.cancel("topic", {})
+    assert jobs.jobs["topic"].running
+    assert jobs.jobs["topic"].stop_requested is (result in (0, 3))
+    if result in (0, 3):
+        jobs.refresh({}, external_grace_s=0)
+        assert jobs.jobs["topic"].status == "interrupted"
+
+
 @pytest.mark.parametrize("outcome", ["stopped", "unresolved"])
 def test_hard_cancel_requests_launcher_stop_before_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
@@ -1090,6 +1120,8 @@ def test_unknown_session_id_and_timed_out_stop(
     from unittest.mock import Mock
 
     jobs = JobManager(tmp_path, Config())
+    jobs.save(JobRecord("topic", LaunchSpec("topic", "claude"), 1, "", run_id="new"))
+    assert "no session to stop yet" in jobs.cancel("topic", {})
     run = Mock(side_effect=subprocess.TimeoutExpired("project-sandbox", 15))
     monkeypatch.setattr(subprocess, "run", run)
     assert jobs._stop_session("sid") == "unresolved"
