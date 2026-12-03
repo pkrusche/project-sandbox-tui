@@ -20,6 +20,8 @@ All notable changes to this project are documented in this file.
   Add the setting to existing Pi and OpenCode profiles that need a model
   provider. Level 2 also supports `network.allow_destinations` for public
   host and port pairs.
+- Claude launches can opt into saved history with
+  `sandbox.persist_agent_history` or a profile override.
 
 ## [0.4.0] - 2026-11-24
 

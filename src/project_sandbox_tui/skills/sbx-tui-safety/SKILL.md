@@ -23,6 +23,9 @@ Bash have no implicit model-provider access through the firewall.
 For a direct firewall launch, choose only the providers the task needs.
 Each configured provider becomes available to every process in the sandbox.
 
+Claude history is temporary by default. Enabling
+`sandbox.persist_agent_history` or a profile override shares transcripts
+and project memory across bookmarks and security levels in the project.
 
 | Scenario | Decision to make with the owner |
 | --- | --- |

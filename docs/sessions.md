@@ -108,6 +108,12 @@ record, then `i` to restart. Interactive records are forgotten without sending a
 signal. Launches that fail before writing a session record may stay busy for 10
 minutes unless cleared.
 
+Claude transcripts and project memory are temporary by default. Set
+`sandbox.persist_agent_history = true` to keep them between sessions. A
+profile can override the setting in either direction. The same saved history
+is shared across the project's bookmarks and security levels. Commit review
+uses temporary history.
+
 ## Host agent sessions
 
 Press `I` to launch an interactive agent directly on the host in each selected

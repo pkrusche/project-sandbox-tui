@@ -51,6 +51,8 @@ For direct Pi, OpenCode or Bash firewall access, set the profile's
 `providers` to the required vendors from `anthropic` and `openai`. An empty
 list deliberately selects neither. At level 2, use
 `network.allow_destinations` for public host and port pairs.
+Set `sandbox.persist_agent_history` to keep Claude history across sessions,
+or set `profiles.NAME.persist_agent_history` to override the project default.
 
 ## Choose one image source
 

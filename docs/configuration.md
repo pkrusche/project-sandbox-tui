@@ -226,6 +226,7 @@ extra_args = ["--memory=16g"]
 | `gateway` | Launch through the [agent gateway](#agent-gateway) (`pi`, `opencode` or `bash`) | `false` |
 | `extra_args` | Additional project-sandbox arguments, as an array of strings | `[]` |
 | `providers` | Firewall model providers to admit, chosen from `anthropic` and `openai` | Unset |
+| `persist_agent_history` | Keep Claude transcripts and project memory | Inherits `sandbox.persist_agent_history` |
 
 Agent and runtime names are checked for form when the configuration loads
 (lowercase letters, digits and dashes), not against a fixed list. Which agents,
@@ -555,6 +556,7 @@ no_forward_credentials = false
 api_key_env = []
 api_key_env_file = []
 extra_args = []               # appended verbatim
+persist_agent_history = false # keep Claude transcripts and project memory when true
 
 [project]                     # usually in .project-sandbox-tui.toml
 # Choose exactly one: base_image, dockerfile or build.
