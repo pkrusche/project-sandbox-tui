@@ -78,7 +78,12 @@ truncated before display.
 
 ### D5 Stop through the launcher, keep the signal stages
 Unsupervised runs are children of sbx-tui, and the launcher documents direct
-SIGINT and SIGTERM as supported, so the first two stages are unchanged. The
+SIGINT and SIGTERM as supported, so the first two stages are kept. SIGINT now
+goes to the launcher process alone: `uv run` (0.11) forwards SIGINT to its
+child, so a group SIGINT reached the launcher twice and the second one aborted
+its workspace capture (found in task 4.2). SIGTERM and SIGKILL still go to the
+process group, so a wrapper that does not forward SIGINT is stopped by the
+second press. The
 third stage sends SIGKILL to the launcher, then runs
 `sessions stop SESSION_ID`. Exit 0 and 3 are reported as such. Exit 1 falls
 back to `<runtime> stop <container>` when the container and runtime CLI are
@@ -86,7 +91,10 @@ known, which keeps today's behaviour on Apple container and Podman. Exit 2 or
 a launcher without the subcommand is treated like exit 1.
 For interactive and external sessions the first `x` runs `sessions stop`;
 later presses repeat it to check progress, and the third still forgets the
-record. The launcher handles the request as an interrupted session, so work is
+record. If the stop is still not confirmed on the third press, sbx-tui also
+runs `<runtime> stop <container>`: project-sandbox 0.5.0 stops a Docker
+session with one SIGTERM to the container's init, which an interactive `bash`
+ignores, and reports other runtimes as unresolved (found in task 4.2). The launcher handles the request as an interrupted session, so work is
 captured by its normal rules.
 *Alternative:* use `sessions stop` for every stage. Rejected for owned runs:
 signals work on every runtime, while `sessions stop` cannot stop a running
