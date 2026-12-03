@@ -25,6 +25,7 @@ from project_sandbox_tui import catalogue
 from project_sandbox_tui.config import (
     _SECTIONS,
     ACTION_KEYS,
+    OPTIONAL_SETTING_TYPES,
     AgentProfile,
     Config,
     ConfigError,
@@ -120,7 +121,7 @@ def parse_key(text: str) -> Key:
 
 def parse_value(key: Key, text: str) -> Any:
     """Interpret a command-line value with the type of ``key``."""
-    default = key.default
+    default = key.default if key.default is not None else OPTIONAL_SETTING_TYPES[key.path[-1]]
     if isinstance(default, bool):
         if text not in ("true", "false"):
             raise ConfigError(f"{key} must be true or false")
@@ -174,12 +175,24 @@ def flatten(data: dict[str, Any]) -> list[tuple[str, Any]]:
 
 def effective(cfg: Config) -> dict[str, Any]:
     """The merged configuration as ``{section: {key: value}}``."""
-    data: dict[str, Any] = {name: dataclasses.asdict(getattr(cfg, name)) for name in _SECTIONS}
+    data: dict[str, Any] = {
+        name: {
+            key: value
+            for key, value in dataclasses.asdict(getattr(cfg, name)).items()
+            if value is not None
+        }
+        for name in _SECTIONS
+    }
     data["models"] = dict(cfg.models)
     data["commands"] = dict(cfg.commands)
     data["leader"] = dict(cfg.leader)
     data["actions"] = {name: action.to_dict() for name, action in cfg.actions.items()}
-    data["profiles"] = {name: dataclasses.asdict(profile) for name, profile in cfg.profiles.items()}
+    data["profiles"] = {
+        name: {
+            key: value for key, value in dataclasses.asdict(profile).items() if value is not None
+        }
+        for name, profile in cfg.profiles.items()
+    }
     data["workflows"] = {
         name: dataclasses.asdict(workflow) for name, workflow in cfg.workflows.items()
     }

@@ -427,3 +427,19 @@ def test_inline_workflow_clashing_with_trusted_file_is_not_written(repo: Path) -
     with pytest.raises(config.ConfigError, match=r"workflows.spec.*conflicts"):
         editor.set(s.parse_key("defaults.agent"), "codex")
     assert "codex" not in project.read_text()
+
+
+def test_edit_launcher_05_settings(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli(capsys, "config", "set", "--global", "profiles.review.agent", "claude")[0] == 0
+    for key, value in (
+        ("defaults.providers", '["anthropic"]'),
+        ("profiles.review.providers", "[]"),
+        ("network.allow_destinations", '["db.example.org:5432"]'),
+    ):
+        assert cli(capsys, "config", "set", "--global", key, value)[0] == 0
+        code, output, _ = cli(capsys, "config", "get", key)
+        assert code == 0 and output.strip() == value
+    code, output, _ = cli(capsys, "config", "list")
+    assert code == 0 and "profiles.review.providers" in output
+    assert cli(capsys, "config", "unset", "--global", "profiles.review.providers")[0] == 0
+    assert config.load(repo).profiles["review"].providers is None
