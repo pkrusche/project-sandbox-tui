@@ -270,6 +270,7 @@ def test_editing_prompt_keeps_queued_setup(
         level=4,
         mode="background",
         prompt_text="review",
+        providers=("openai",),
     )
 
     async def scenario(app: SandboxTUI, pilot: Any) -> None:

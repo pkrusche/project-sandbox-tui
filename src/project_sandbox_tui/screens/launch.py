@@ -126,6 +126,7 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
         blocked_guidance: str = "",
         heading: str = "",
         render_prompt: Callable[[str], str] | None = None,
+        saved_spec: LaunchSpec | None = None,
     ) -> None:
         """``draft``: a prompt typed earlier but not launched; shown instead of ``prompt_text``.
 
@@ -141,6 +142,7 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
         self.fixed_branch = fixed_branch
         self.new_branch_only = new_branch_only
         self.initial_level = initial_level
+        self.saved_spec = saved_spec
         self.save = save
         self.blocked_guidance = blocked_guidance
         self.mode = mode
@@ -471,11 +473,25 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
         if self._persona_mode():
             setup = self._resolved()
             return AgentProfile(
-                setup.agent, setup.model, setup.effort, setup.fast, [], setup.gateway
+                setup.agent,
+                setup.model,
+                setup.effort,
+                setup.fast,
+                [],
+                setup.gateway,
+                list(setup.providers),
             )
         if name := self._selected_profile():
             return self.cfg.profiles[name]
-        return self.query_one(AgentControls).current_profile()
+        controls = self.query_one(AgentControls)
+        profile = controls.current_profile()
+        if (
+            self.saved_spec is not None
+            and profile.agent == self.saved_spec.agent
+            and not controls.query_one("#providers", CycleField).display
+        ):
+            profile.providers = list(self.saved_spec.providers)
+        return profile
 
     def _reset_level(self, start: int | None = None) -> None:
         """Start the level field at the selection's level: levels are never remembered."""
@@ -606,6 +622,7 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
             persona=self._value("#persona", "") if self._persona_mode() else "",
             provider=self._value("#provider", "") if self._persona_mode() else "",
             level=self._level(),
+            providers=tuple(profile.providers or ()),
         )
 
     def _update_preview(self) -> None:

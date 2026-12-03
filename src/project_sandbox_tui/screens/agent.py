@@ -17,12 +17,14 @@ from project_sandbox_tui.capabilities import Capabilities
 from project_sandbox_tui.config import (
     EFFORTS,
     FAST_AGENTS,
+    FIREWALL_PROVIDERS,
     GATEWAY_AGENTS,
     AgentProfile,
     Config,
     ConfigError,
     LastUsed,
     LaunchDefaults,
+    custom_providers,
     resolve_fast,
     resolve_gateway,
 )
@@ -32,6 +34,13 @@ from project_sandbox_tui.config import (
 from project_sandbox_tui.widgets import CycleField
 
 CUSTOM_MODEL = "custom (enter model name)"
+PROVIDER_CHOICES = ("", "none", *FIREWALL_PROVIDERS, "anthropic,openai")
+
+
+def _provider_choice(providers: list[str] | tuple[str, ...] | None) -> str:
+    if providers is None:
+        return ""
+    return ",".join(p for p in FIREWALL_PROVIDERS if p in providers) or "none"
 
 
 class AgentControls(Vertical):
@@ -59,6 +68,7 @@ class AgentControls(Vertical):
         *,
         extra_args: list[str] | None = None,
         caps: Capabilities | None = None,
+        edit_profile: bool = False,
     ) -> None:
         super().__init__(id="agent-controls")
         self.cfg, self.last, self.defaults = cfg, last, defaults
@@ -71,6 +81,7 @@ class AgentControls(Vertical):
         if defaults.agent in GATEWAY_AGENTS:
             self._gateway_by_agent[defaults.agent] = defaults.gateway
         self._caps = caps
+        self.edit_profile = edit_profile
         self.model_store = models_mod.load_store()
 
     @property
@@ -104,6 +115,16 @@ class AgentControls(Vertical):
             self.gateway_configured and agent in GATEWAY_AGENTS
         ) or self._uses_gateway(agent)
         yield gateway
+        selected = _provider_choice(custom_providers(self.cfg, self.last, agent))
+        providers = CycleField(
+            "providers",
+            PROVIDER_CHOICES if self.edit_profile else PROVIDER_CHOICES[1:],
+            "" if self.edit_profile else selected,
+            empty_label="unset",
+            id="providers",
+        )
+        providers.display = self._show_providers(agent)
+        yield providers
         yield CycleField(
             "model",
             self._model_options(agent, self.defaults.model),
@@ -149,6 +170,13 @@ class AgentControls(Vertical):
         except ValueError as exc:
             raise ConfigError(f"CLI args: {exc}") from exc
         gateway = self._uses_gateway(agent)
+        providers = self.query_one("#providers", CycleField)
+        if providers.display:
+            selected = providers.value
+            allowed = [p for p in FIREWALL_PROVIDERS if p in selected.split(",")]
+            provider_values = allowed if selected else None
+        else:
+            provider_values = list(custom_providers(self.cfg, self.last, agent))
         return AgentProfile(
             agent=agent,
             model=model if agent != "bash" or gateway else "",
@@ -156,6 +184,7 @@ class AgentControls(Vertical):
             fast=agent in FAST_AGENTS and self.query_one("#fast", CycleField).value == "on",
             extra_args=extra_args,
             gateway=gateway,
+            providers=provider_values,
         )
 
     def set_profile(self, profile: AgentProfile) -> None:
@@ -169,6 +198,9 @@ class AgentControls(Vertical):
             if profile.agent in GATEWAY_AGENTS:
                 self._gateway_by_agent[profile.agent] = profile.gateway
             self._show_gateway(profile.agent)
+            providers = self.query_one("#providers", CycleField)
+            providers.value = _provider_choice(profile.providers)
+            providers.display = self._show_providers(profile.agent)
             model = self.query_one("#model", CycleField)
             keep = profile.agent != "bash" or self._uses_gateway(profile.agent)
             current = profile.model if keep else ""
@@ -232,6 +264,9 @@ class AgentControls(Vertical):
         with self.prevent(CycleField.Changed):
             gateway.value = "on" if self._uses_gateway(agent) else "off"
 
+    def _show_providers(self, agent: str) -> bool:
+        return self.edit_profile or (agent in GATEWAY_AGENTS and not self._uses_gateway(agent))
+
     def _update_model_hint(self, agent: str) -> None:
         hint = self.query_one("#model-hint", Static)
         text = models_mod.store_hint(agent, self.model_store)
@@ -256,6 +291,7 @@ class AgentControls(Vertical):
         fast.value = "on" if self._fast_by_agent.get(event.value, False) else "off"
         self.query_one("#effort", CycleField).display = event.value != "bash"
         self._show_gateway(event.value)
+        self.query_one("#providers", CycleField).display = self._show_providers(event.value)
         self._reset_model(event.value)
         self._update_status(event.value)
         self.post_message(self.Changed())
@@ -276,6 +312,7 @@ class AgentControls(Vertical):
         agent = self.query_one("#agent", CycleField).value
         if agent in GATEWAY_AGENTS:
             self._gateway_by_agent[agent] = self.query_one("#gateway", CycleField).value == "on"
+        self.query_one("#providers", CycleField).display = self._show_providers(agent)
         if agent == "bash":  # bash needs a model only through the gateway
             self._reset_model(agent)
         self._update_status(agent)
@@ -293,6 +330,7 @@ class AgentControls(Vertical):
         self._changed()
 
     @on(CycleField.Changed, "#effort")
+    @on(CycleField.Changed, "#providers")
     @on(Input.Changed)
     def _changed(self) -> None:
         self.post_message(self.Changed())

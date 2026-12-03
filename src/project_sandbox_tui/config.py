@@ -1517,6 +1517,7 @@ class LastUsed:
     selection: str | None = None  # "persona" = provider + persona; None = profile / custom
     provider: str = ""  # provider row of the last persona launch
     persona: str = ""
+    providers: list[str] | None = None
 
     @classmethod
     def load(cls, repo: Path) -> LastUsed:
@@ -1546,6 +1547,9 @@ class LastUsed:
             isinstance(arg, str) and "\0" not in arg for arg in extra_args
         ):
             out.extra_args = extra_args
+        providers = raw.get("providers")
+        if isinstance(providers, list) and all(value in FIREWALL_PROVIDERS for value in providers):
+            out.providers = providers
         if valid_name(raw.get("agent")):
             out.agent = raw["agent"]
         if raw.get("effort") in (*EFFORTS, ""):
@@ -1910,10 +1914,14 @@ def resolve_action_settings(
         timeout=timeout,
         extra_args=list(last.extra_args),
         gateway=defaults.gateway,
-        providers=tuple(cfg.defaults.providers or ())
-        if defaults.agent == cfg.defaults.agent
-        else (),
+        providers=custom_providers(cfg, last, defaults.agent),
     )
+
+
+def custom_providers(cfg: Config, last: LastUsed, agent: str) -> tuple[str, ...]:
+    if agent in GATEWAY_AGENTS and last.providers is not None:
+        return tuple(last.providers)
+    return tuple(cfg.defaults.providers or ()) if agent == cfg.defaults.agent else ()
 
 
 def remember(
@@ -1929,6 +1937,7 @@ def remember(
     extra_args: list[str] | None = None,
     provider: str = "",
     persona: str = "",
+    providers: tuple[str, ...] = (),
 ) -> None:
     """Remember an accepted launch. A persona launch (``persona`` set) remembers only
     the selection and timeout: custom agent settings and arguments stay as they are."""
@@ -1942,6 +1951,8 @@ def remember(
         last.profile = profile
         if not profile:
             last.extra_args = list(extra_args or [])
+            if agent in GATEWAY_AGENTS and not gateway:
+                last.providers = list(providers)
         last.agent = agent
         last.effort = effort
         last.model_by_agent[agent] = model

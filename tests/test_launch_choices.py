@@ -449,3 +449,25 @@ def test_unavailable_levels_are_marked(repo: Path, fake_cfg: Callable[..., Confi
         assert app.screen is form and not app.jobs.jobs
 
     run_app(repo, cfg, scenario)
+
+
+def test_custom_provider_controls(
+    repo: Path,
+    fake_cfg: Callable[..., Config],
+) -> None:
+    cfg = fake_cfg()
+    cfg.security.level = 2
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        form, controls = await open_form(app, pilot)
+        form.query_one("#profile", CycleField).value = "custom"
+        agent = controls.query_one("#agent", CycleField)
+        field = controls.query_one("#providers", CycleField)
+        agent.value = "pi"
+        await wait_until(pilot, lambda: field.display)
+        field.value = "anthropic"
+        await wait_until(pilot, lambda: form.current_spec().providers == ("anthropic",))
+        agent.value = "claude"
+        await wait_until(pilot, lambda: not field.display)
+
+    run_app(repo, cfg, scenario)

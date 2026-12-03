@@ -1789,6 +1789,7 @@ class SandboxTUI(App[None]):
                 model_by_agent={saved_spec.agent: saved_spec.model},
                 fast_by_agent={saved_spec.agent: saved_spec.fast},
                 gateway_by_agent={saved_spec.agent: saved_spec.gateway},
+                providers=list(saved_spec.providers),
             )
             defaults = LaunchDefaults(
                 saved_spec.agent,
@@ -1837,6 +1838,7 @@ class SandboxTUI(App[None]):
             branches=[name],
             fixed_branch=True,
             initial_level=saved_spec.level if saved_spec else None,
+            saved_spec=saved_spec,
             submit_label="save" if task else "queue",
             save=save,
         )
@@ -2163,6 +2165,7 @@ class SandboxTUI(App[None]):
                 extra_args=spec.extra_args,
                 provider=spec.provider,
                 persona=spec.persona,
+                providers=spec.providers,
             )
             self.main.update_help_layout()
         self.call_later(self.refresh_data)
