@@ -163,6 +163,7 @@ class JobRecord:
             self.status == "completed"
             and self.exit_code == 0
             and self.reported_outcome == "success"
+            and (self.spec.main_checkout or not self.findings.uncaptured)
         )
 
     @property
