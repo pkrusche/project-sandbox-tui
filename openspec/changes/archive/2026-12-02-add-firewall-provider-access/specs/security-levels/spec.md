@@ -3,13 +3,12 @@
 ## MODIFIED Requirements
 
 ### Requirement: Levels compile to launcher flags
-A launch with a security level SHALL emit exactly these network and VCS flags:
-level 1 `--no-firewall`; level 2 `--egress=firewall` plus level-2 sources and
-destinations; level 3 the egress backend flag; level 4 the level 3 flag plus
-`--vcs-access=read-only`; level 5 the level 3 flag plus `--vcs-access=hidden`.
-At levels 2 to 5 it SHALL additionally emit the launch's provider flags
-(`--allow-anthropic`, `--allow-openai`) when the firewall-provider-access rules
-apply, and no other network or VCS flag.
+Levels SHALL emit these network and VCS flags: level 1 `--no-firewall`; level 2
+`--egress=firewall` plus level-2 sources and destinations; level 3 the egress
+backend flag; level 4 the level 3 flag plus `--vcs-access=read-only`; level 5
+the level 3 flag plus `--vcs-access=hidden`. Levels 2–5 SHALL also emit the
+launch's provider flags when firewall-provider-access permits them. No other
+network or VCS flags SHALL be emitted.
 
 #### Scenario: Level 4 with the sidecar backend
 - **GIVEN** the egress backend is sidecar

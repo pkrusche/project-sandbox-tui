@@ -1,6 +1,11 @@
-# Spec Delta
+# firewall-provider-access Specification
 
-## ADDED Requirements
+## Purpose
+
+Defines explicit model-provider and host-port access for sessions using the
+launcher firewall, including how launch selections control that access.
+
+## Requirements
 
 ### Requirement: Providers setting
 `[defaults]`, each `[profiles.NAME]` and each action that sets its own `agent`
