@@ -150,6 +150,36 @@ def test_colima_runtime_check_probes_the_profile_context() -> None:
     assert missing.status == "fail" and "docker not found" in missing.detail
 
 
+@pytest.mark.parametrize("running", [True, False])
+def test_doctor_checks_the_configured_colima_profile_with_05_capabilities(
+    repo: Path, running: bool
+) -> None:
+    from project_sandbox_tui.config import ProjectTrust
+
+    (repo / ".project-sandbox-tui.toml").write_text(
+        '[project]\nbase_image = "img"\n[sandbox]\nruntime = "colima"\n'
+        'extra_args = ["--colima-profile=work"]\n'
+    )
+    ProjectTrust.check(repo).trust(repo)
+    fixtures = Path(__file__).with_name("fixtures")
+    responses = {
+        **HEALTHY,
+        "project-sandbox --help": (0, (fixtures / "project-sandbox-0.5.0-help.txt").read_text()),
+        "project-sandbox doctor --json": (
+            1,
+            (fixtures / "project-sandbox-0.5.0-doctor.json").read_text(),
+        ),
+        "docker --context colima-work info": (0, "ok") if running else (1, "Cannot connect"),
+    }
+    checks = by_name(doctor.run_checks(repo, runner=runner(responses), which=lambda cmd: cmd))
+    assert "sandbox.runtime" not in checks
+    check = checks["container runtime"]
+    if running:
+        assert check.status == "ok" and "'work' is running" in check.detail
+    else:
+        assert check.status == "fail" and check.hint == "colima start --profile work"
+
+
 def test_outside_a_repository_and_main(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -312,6 +342,26 @@ def test_discovered_capabilities_are_reported(repo: Path) -> None:
     assert "container runtime" not in checks  # runtime status came from doctor --json
     cached = capabilities.cached(["project-sandbox"], repo)
     assert cached.discovered  # doctor saved the snapshot for the TUI
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_unknown_discovered_runtime_is_probed(repo: Path, running: bool) -> None:
+    from project_sandbox_tui.config import ProjectTrust
+
+    (repo / ".project-sandbox-tui.toml").write_text(
+        '[project]\nbase_image = "img"\n[sandbox]\nruntime = "docker"\n'
+    )
+    ProjectTrust.check(repo).trust(repo)
+    unknown_doctor = REAL_DOCTOR.replace(
+        '"name": "docker",\n      "status": "ok"', '"name": "docker",\n      "status": "unknown"'
+    )
+    responses = {
+        **DISCOVERING,
+        "project-sandbox doctor --json": (0, unknown_doctor),
+        "docker info": (0, "running") if running else (1, "not running"),
+    }
+    checks = by_name(doctor.run_checks(repo, runner=runner(responses), which=lambda c: c))
+    assert checks["container runtime"].status == ("ok" if running else "fail")
 
 
 def test_failed_discovery_warns_and_uses_builtin_lists(repo: Path) -> None:

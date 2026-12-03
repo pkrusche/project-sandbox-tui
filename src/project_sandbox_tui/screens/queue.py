@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from typing import ClassVar
 
@@ -14,6 +13,7 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Input, Static
 
 from project_sandbox_tui.queue import QueuedTask, TaskQueue
+from project_sandbox_tui.report_display import report_table
 from project_sandbox_tui.screens.dialogs import MessageScreen
 from project_sandbox_tui.screens.log import LogScreen
 from project_sandbox_tui.widgets import (
@@ -371,7 +371,7 @@ class QueueScreen(Screen[None]):
             if task.job.blocked_summary:
                 lines.append("In the queue, press i to work with an agent or o to open the editor.")
             if task.job.feedback_snapshot:
-                lines += [json.dumps(task.job.feedback_snapshot, indent=2, ensure_ascii=True)]
+                lines.append(report_table(task.job.feedback_snapshot))
         if task.parent_task or task.decision:
             lines += [
                 f"parent      {task.parent_task or '—'}",
@@ -380,7 +380,7 @@ class QueueScreen(Screen[None]):
                 f"successor   {task.successor_id or '—'}",
             ]
         lines += ["", task.description]
-        self.app.push_screen(MessageScreen(f"{self.branch} task", "\n".join(lines)))
+        self.app.push_screen(MessageScreen(f"{self.branch} task", "\n".join(lines), details=True))
 
     def action_commits(self) -> None:
         task = self.selected_task()

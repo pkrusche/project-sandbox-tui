@@ -1134,7 +1134,9 @@ def test_launcher_05_settings() -> None:
             "profiles": {"pi": {"agent": "pi", "providers": ["anthropic"]}},
             "defaults": {"agent": "opencode", "providers": []},
             "actions": {"own": {"agent": "pi", "prompt": "x", "providers": ["openai"]}},
-            "network": {"allow_destinations": ["db.example.org:1", "[2001:4860:4860::8888]:65535"]},
+            "network": {
+                "allow_destinations": ["db.example.org.:1", "8.8.8.8:53", "[2606:4700::1]:65535"]
+            },
             "sandbox": {"persist_agent_history": True},
         }
     )
@@ -1142,5 +1144,47 @@ def test_launcher_05_settings() -> None:
     assert cfg.profiles["pi"].providers == ["anthropic"]
     assert cfg.defaults.providers == []
     assert cfg.actions["own"].to_dict()["providers"] == ["openai"]
-    assert cfg.network.allow_destinations == ["db.example.org:1", "[2001:4860:4860::8888]:65535"]
+    assert cfg.network.allow_destinations == [
+        "db.example.org.:1",
+        "8.8.8.8:53",
+        "[2606:4700::1]:65535",
+    ]
     assert cfg.sandbox.persist_agent_history
+
+
+@pytest.mark.parametrize(
+    "destination",
+    [
+        "bad_host:443",
+        "-bad:443",
+        "...:443",
+        "127.0.0.1:5432",
+        "10.0.0.1:5432",
+        "[::1]:5432",
+        "[::ffff:127.0.0.1]:5432",
+        "[2001:db8::1]:443",
+        "2606:4700::1:443",
+    ],
+)
+def test_destination_requires_a_hostname_or_public_ip(destination: str) -> None:
+    cfg = c.from_dict({"network": {"allow_destinations": [destination]}})
+    with pytest.raises(c.ConfigError, match="network.allow_destinations"):
+        cfg.validate()
+
+
+@pytest.mark.parametrize("override", [{"model": "review-model"}, {"effort": "high"}])
+@pytest.mark.parametrize("remembered", [None, ["openai"], []])
+def test_action_model_or_effort_inherits_custom_providers(
+    override: dict[str, str], remembered: list[str] | None
+) -> None:
+    cfg = c.from_dict(
+        {
+            "defaults": {"agent": "pi", "providers": ["anthropic"]},
+            "actions": {"review": {"prompt": "review", **override}},
+        }
+    )
+    cfg.validate()
+    settings = c.resolve_action_settings(
+        cfg, c.LastUsed(providers=remembered), cfg.actions["review"], c.StepChoice("action")
+    )
+    assert settings.providers == tuple(["anthropic"] if remembered is None else remembered)

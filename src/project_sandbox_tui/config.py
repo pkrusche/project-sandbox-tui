@@ -18,7 +18,6 @@ import dataclasses
 import difflib
 import fcntl
 import hashlib
-import ipaddress
 import json
 import math
 import os
@@ -76,61 +75,6 @@ def _check_name(key: str, value: str, what: str = "an agent name") -> None:
 def _check_providers(key: str, values: list[str] | None) -> None:
     if values is not None and any(value not in FIREWALL_PROVIDERS for value in values):
         raise ConfigError(f"{key} accepts only anthropic and openai")
-
-
-_DESTINATION_HOSTNAME = re.compile(
-    r"(?=.{1,253}\.?$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(?:\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*\.?"
-)
-_LOCAL_NAT64 = ipaddress.IPv6Network("64:ff9b:1::/48")
-_IPV4_COMPATIBLE = ipaddress.IPv6Network("::/96")
-_DOCUMENTATION_V6 = ipaddress.IPv6Network("3fff::/20")
-_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
-
-
-def _is_public_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    if isinstance(address, ipaddress.IPv6Address):
-        if getattr(address, "scope_id", None):
-            return False
-        if address.ipv4_mapped:
-            return _is_public_address(address.ipv4_mapped)
-        if address in _LOCAL_NAT64 or address in _IPV4_COMPATIBLE or address in _DOCUMENTATION_V6:
-            return False
-        if address in _NAT64:
-            embedded = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
-            return _is_public_address(embedded)
-        if (int(address) >> 32) & 0xFFFFFFFF in (
-            0x00005EFE,
-            0x02005EFE,
-        ) and not _is_public_address(ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)):
-            return False
-        if address.sixtofour and not _is_public_address(address.sixtofour):
-            return False
-        if address.teredo and any(not _is_public_address(part) for part in address.teredo):
-            return False
-    return address.is_global and not address.is_multicast and not address.is_reserved
-
-
-def _valid_destination(value: str) -> bool:
-    host, separator, port = value.rpartition(":")
-    if not separator or not port.isascii() or not port.isdecimal() or len(port) > 5:
-        return False
-    if not 1 <= int(port) <= 65535:
-        return False
-    bracketed = False
-    if host.startswith("[") and host.endswith("]") and ":" in host:
-        host = host[1:-1]
-        bracketed = True
-    elif ":" in host or host.startswith("[") or host.endswith("]"):
-        return False
-    if "%" in host:
-        return False
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        if bracketed:
-            return False
-        return _DESTINATION_HOSTNAME.fullmatch(host) is not None
-    return _is_public_address(address)
 
 
 # ---------------------------------------------------------------- sections
@@ -524,12 +468,16 @@ class Config:
         d, p, s = self.defaults, self.project, self.sandbox
         _check_name("defaults.agent", d.agent)
         _check_providers("defaults.providers", d.providers)
-        for destination in self.network.allow_destinations:
-            if not _valid_destination(destination):
-                raise ConfigError(
-                    f"network.allow_destinations: {destination!r} must be HOST:PORT "
-                    "with port 1–65535 and bracketed IPv6"
-                )
+        if self.network.allow_destinations:
+            from project_sandbox.firewall import parse_public_destination
+
+            for destination in self.network.allow_destinations:
+                try:
+                    parse_public_destination(destination)
+                except ValueError as exc:
+                    raise ConfigError(
+                        f"network.allow_destinations: {destination!r}: {exc}"
+                    ) from exc
         if d.effort and d.effort not in EFFORTS:
             raise ConfigError(f"defaults.effort must be empty or one of {', '.join(EFFORTS)}")
         if d.timeout < 0:

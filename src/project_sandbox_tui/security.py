@@ -94,12 +94,14 @@ def provider_flags(
     return [f"--allow-{p}" for p in dict.fromkeys(providers) if p in caps.provider_flags]
 
 
-def destination_flags(cfg: Config, caps: Capabilities, *, level: int | None = None) -> list[str]:
-    if (
-        cfg.network.internet_proxy
-        or not caps.destination_flag
-        or (level is None and cfg.network.no_firewall)
-    ):
+def _uses_destinations(cfg: Config, level: int | None) -> bool:
+    return not cfg.network.internet_proxy and (
+        level == 2 or (level is None and not cfg.network.no_firewall)
+    )
+
+
+def destination_flags(cfg: Config, level: int | None, caps: Capabilities) -> list[str]:
+    if not _uses_destinations(cfg, level) or not caps.destination_flag:
         return []
     return [f"--allow-destination={d}" for d in cfg.network.allow_destinations]
 
@@ -126,7 +128,7 @@ def level_flags(
             flags += [f"--extra-domain={domain}" for domain in dict.fromkeys(domains)]
         if n.allow_github:
             flags.append("--allow-github")
-        return [*flags, *destination_flags(cfg, caps, level=level), *provider_args]
+        return [*flags, *destination_flags(cfg, level, caps), *provider_args]
     flags = [f"--egress={cfg.security.egress}"]
     if level == 4:
         flags.append("--vcs-access=read-only")
@@ -149,7 +151,7 @@ def level_hint(
     caps = caps or Capabilities()
     if level is None:
         parts = ["no security level: network flags from [network] and extra arguments"]
-        if flags := destination_flags(cfg, caps, level=level) + provider_flags(
+        if flags := destination_flags(cfg, level, caps) + provider_flags(
             cfg, level, providers, gateway, caps
         ):
             parts.append(" ".join(flags))
@@ -172,7 +174,7 @@ def level_hint(
         if agent in ("pi", "opencode") and not provider_flags(cfg, level, providers, gateway, caps):
             parts.append("no model provider is reachable (see providers)")
     if (
-        (level == 2 or (level is None and not cfg.network.no_firewall))
+        _uses_destinations(cfg, level)
         and cfg.network.allow_destinations
         and not caps.destination_flag
     ):

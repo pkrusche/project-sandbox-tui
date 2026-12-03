@@ -3091,6 +3091,31 @@ def test_forgetting_a_finished_run_records_its_outcome(
     run_app(repo, fake_cfg(), scenario)
 
 
+def test_forgetting_an_interactive_stop_records_interruption(
+    repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from project_sandbox_tui.sandbox import LaunchSpec
+
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    monkeypatch.setattr(JobManager, "_stop_session", lambda *_: "stopping")
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        app._refresh_timer.pause()
+        branch = "feature/x"
+        job = app.jobs.record_external(LaunchSpec(branch, "bash"))
+        job.session_id = "sid"
+        app.jobs.save(job)
+        app._record_run(job)
+        await pilot.press("j")
+        for _ in range(3):
+            await pilot.press("x")
+            await app.workers.wait_for_complete()
+        assert branch not in app.jobs.jobs
+        assert app.graph.state.history(branch)[0].status == "interrupted"
+
+    run_app(repo, fake_cfg(), scenario)
+
+
 def test_workspace_creation_rechecks_sessions(repo: Path, fake_cfg: Callable[..., Config]) -> None:
     import json
     import os
@@ -3787,6 +3812,77 @@ def test_run_phase_and_stop_worker_stay_responsive(
         )
 
     run_app(repo, fake_cfg(), scenario)
+
+
+@pytest.mark.parametrize("phase", ["executing", "running", "finalizing"])
+def test_active_run_phase_display(repo: Path, fake_cfg: Callable[..., Config], phase: str) -> None:
+    from project_sandbox_tui.app import Row
+    from project_sandbox_tui.jobs import JobRecord
+    from project_sandbox_tui.sandbox import LaunchSpec, SessionRecord
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        app._refresh_timer.pause()
+        await pilot.press("j")
+        branch = app.branch("feature/x")
+        assert branch is not None
+        job = JobRecord(
+            branch.name, LaunchSpec(branch.name, "bash", mode="background"), 1, "", phase=phase
+        )
+        session = SessionRecord("sid", "ctr", str(repo), "", "bash", "running", 1, "", phase=phase)
+        suffix = " · finalizing" if phase == "finalizing" else ""
+        assert Row(branch, job, None).status()[2] == f"running{suffix}"
+        assert Row(branch, None, session).status()[2] == f"busy (other){suffix}"
+        assert app._job_details(job)[0] == f"last run    running{suffix}"
+
+        app.sessions[branch.name] = session
+        await pilot.press("P")
+        assert isinstance(app.screen, MessageScreen)
+        assert f"busy (other): bash session sid{suffix}" in app.screen.body.splitlines()
+
+    run_app(repo, fake_cfg(), scenario)
+
+
+@pytest.mark.parametrize(
+    ("agent", "flag"), [("pi", "--allow-openai"), ("claude", "--persist-agent-history")]
+)
+def test_run_details_preview_flags_and_agent_labels(
+    repo: Path, fake_cfg: Callable[..., Config], agent: str, flag: str
+) -> None:
+    from project_sandbox_tui.findings import Findings
+    from project_sandbox_tui.jobs import JobRecord
+    from project_sandbox_tui.sandbox import LaunchSpec
+
+    cfg = fake_cfg()
+    cfg.defaults.agent = agent
+    cfg.sandbox.persist_agent_history = True
+    LastUsed(providers=["openai"]).save(repo)
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        await pilot.press("j")
+        app.jobs.save(
+            JobRecord(
+                "feature/x",
+                LaunchSpec("feature/x", "bash"),
+                0,
+                "",
+                status="failed",
+                failure_stage="capture",
+                findings=Findings(capture_status="failed"),
+                host=True,
+                external=True,
+                notified=True,
+            )
+        )
+        await app.refresh_data()
+        await pilot.press("P")
+        assert isinstance(app.screen, MessageScreen)
+        lines = app.screen.body.splitlines()
+        assert "agent       bash · interactive · host · external terminal" in lines
+        assert "failure     capture" in lines
+        assert "Capture: failed" in lines
+        assert flag in lines[lines.index("interactive command") + 1]
+
+    run_app(repo, cfg, scenario)
 
 
 def test_notifications_include_findings_and_failure_stage(

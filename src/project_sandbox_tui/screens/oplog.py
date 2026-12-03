@@ -238,7 +238,7 @@ class OpLogScreen(Screen[None]):
         node = self.selected_node()
         if node is None:
             return
-        self.app.push_screen(MessageScreen(node.bookmark, self._details(node)))
+        self.app.push_screen(MessageScreen(node.bookmark, self._details(node), details=True))
 
     def _details(self, node: Node) -> str:
         state = self.graph.state

@@ -521,7 +521,7 @@ model = ""              # "" = the agent's own default
 effort = ""             # "" or low | medium | high | xhigh | max
 fast = false            # Codex / Claude only; requires project-sandbox >= 0.3.1
 gateway = false         # pi / opencode / bash through network.agent_proxy
-providers = []          # ["anthropic"] / ["openai"]; firewall access for Pi / OpenCode
+providers = []          # anthropic and/or openai for direct firewall access
 timeout = 0             # seconds for unsupervised runs, 0 = none
 
 [network]
@@ -594,7 +594,8 @@ T = "*test"             # in each selected workspace
 
 [actions.review]        # :review starts the prompt on each selected bookmark
 prompt = "Review {bookmark} against {main} and fix what you find."
-persona = "reviewer"    # or profile, or agent / model / effort / providers; timeout, level
+persona = "reviewer"    # or profile, or agent / model / effort; timeout, level
+# providers = ["openai"] # direct firewall access; requires the action's own agent
 
 [personas.reviewer]     # tier, effort, fast, level over the built-in persona
 tier = "frontier"

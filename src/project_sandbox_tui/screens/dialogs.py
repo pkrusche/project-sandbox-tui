@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import ClassVar
@@ -205,21 +206,35 @@ class MessageScreen(ScrollModal[None]):
     )
     CLOSE_KEYS: ClassVar[frozenset[str]] = frozenset({"q", "escape", "enter"})
 
-    def __init__(self, title: str, body: str) -> None:
+    def __init__(self, title: str, body: str, *, details: bool = False) -> None:
         super().__init__()
         self.title_text = title
         self.body = body
+        self.details = details
+
+    def _render_body(self) -> Text:
+        text = Text(self.body)
+        if self.details:
+            for match in re.finditer(r"(?m)^([a-z][a-z ]{0,10})(?= {2,}\S)", self.body):
+                text.stylize("bold cyan", match.start(1), match.end(1))
+            for match in re.finditer(
+                r"(?m)^(?:history|result report|tasks \(:& / :\*\)|interactive command|"
+                r"host agent command \(I\)|── .+ ──)$",
+                self.body,
+            ):
+                text.stylize("bold", match.start(), match.end())
+        return text
 
     def compose(self) -> ComposeResult:
         with Vertical():
             yield Static(self.title_text, classes="title")
             with VerticalScroll(classes="message-body"):
-                yield Static(Text(self.body), id="message-text")
+                yield Static(self._render_body(), id="message-text")
             yield Static(KeyHints(f"{SCROLL_HINT} · q/esc close"), classes="hint")
 
     def update_body(self, body: str) -> None:
         self.body = body
-        self.query_one("#message-text", Static).update(Text(body))
+        self.query_one("#message-text", Static).update(self._render_body())
 
     def other_key(self, key: str) -> None:
         if key in self.CLOSE_KEYS:

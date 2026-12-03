@@ -21,7 +21,7 @@ import subprocess
 import time
 import uuid
 from collections.abc import Callable, Generator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -301,6 +301,19 @@ class JobRecord:
         )
 
 
+@dataclass(frozen=True)
+class _SessionStop:
+    job: JobRecord
+    session_id: str
+    session: SessionRecord | None
+    more: int = 0
+    signal_detail: str = ""
+
+
+def _run_identity(job: JobRecord) -> tuple[str, str | int]:
+    return job.started_at, job.run_id or job.pid
+
+
 class JobManager:
     def __init__(self, repo: Path, cfg: Config, state_dir: Path | None = None) -> None:
         self.repo = repo
@@ -311,8 +324,7 @@ class JobManager:
         self.jobs: dict[str, JobRecord] = {}
         self._procs: dict[str, subprocess.Popen[bytes]] = {}
         self._stop_stage: dict[str, int] = {}  # cancel steps taken so far
-        self._stop_last: dict[str, float] = {}  # when the last one was sent
-        self._stopping: set[str] = set()  # branches running sessions stop unlocked
+        self._stop_last: dict[str, float] = {}  # when the last request completed
         self._feedback_supported: bool | None = None
         self._feedback_command: tuple[str, ...] = ()
         self._missed: dict[tuple[str, str], int] = {}  # external runs: refreshes without a session
@@ -400,7 +412,7 @@ class JobManager:
             except (OSError, ValueError, KeyError, TypeError):
                 continue
             old = previous.get(job.branch)
-            if old is not None and (old.pid, old.started_at) == (job.pid, job.started_at):
+            if old is not None and _run_identity(old) == _run_identity(job):
                 # Keep references held by an open log screen up to date.
                 old.__dict__.update(job.__dict__)
                 job = old
@@ -415,7 +427,7 @@ class JobManager:
         }
         for branch in list(self._stop_stage):
             old, new = previous.get(branch), self.jobs.get(branch)
-            if old is None or new is None or (old.pid, old.started_at) != (new.pid, new.started_at):
+            if old is None or new is None or _run_identity(old) != _run_identity(new):
                 self._stop_stage.pop(branch, None)
                 self._stop_last.pop(branch, None)
 
@@ -803,7 +815,10 @@ class JobManager:
         the record is closed on the next refresh in which no session is seen
         for the branch (after a grace period covering the image build). Host
         sessions instead report their runner PID and exit code in a summary.
+        An explicit argv is a complete command, as for inline sessions.
         """
+        if argv is None:
+            build_argv(self.cfg, self.repo, spec)  # validate before staging resources
         with self._locked():
             self.load()
             reason = self._busy_reason(spec.branch, sessions or {})
@@ -1103,14 +1118,14 @@ class JobManager:
 
     def cancel(self, branch: str, sessions: dict[str, SessionRecord]) -> str:
         """Escalate owned runs, request sandbox stops and clear finished records."""
-        message, _forgotten = self._cancel_run(branch, sessions)
+        message, _forgotten = self._cancel(branch, sessions)
         return message
 
     def cancel_selected(
         self, selected: JobRecord, sessions: dict[str, SessionRecord]
     ) -> tuple[str, bool]:
         """Cancel the displayed run and report whether this call forgot its record."""
-        return self._cancel_run(selected.branch, sessions, selected=selected)
+        return self._cancel(selected.branch, sessions, selected)
 
     def cancel_started(self, branch: str) -> bool:
         """Whether ``cancel`` already signalled (or tried to) the branch's current run."""
@@ -1174,172 +1189,157 @@ class JobManager:
             return f"container stop failed: {exc}"
         return f"requested container stop for {container}"
 
-    @staticmethod
-    def _interactive_stop_detail(result: str, more: int) -> str:
-        if result == "stopped":
-            return "session stop confirmed"
-        if result == "stopping":
-            detail = "session is still stopping"
-            return detail + "; press x again to check" if more else detail
-        if result == "unresolved":
-            return "session stop could not be confirmed; stop it from its terminal"
-        return "no session to stop yet"
-
-    def _cancel_run(
-        self,
-        branch: str,
-        sessions: dict[str, SessionRecord],
-        *,
-        selected: JobRecord | None = None,
+    def _cancel(
+        self, branch: str, sessions: dict[str, SessionRecord], selected: JobRecord | None = None
     ) -> tuple[str, bool]:
-        interactive = False
-        more = 0
-        sent = ""
-        container = ""
-        with self._locked():
-            self.load()
-            current = self.jobs.get(branch)
-            if selected is not None and (
-                current is None
-                or (current.started_at, current.pid, current.run_id, current.status)
-                != (selected.started_at, selected.pid, selected.run_id, selected.status)
-            ):
-                return f"{branch}: run changed since selection, skipped", False
-            job = current
-            if job is None:
-                return f"{branch}: nothing to cancel", False
-            if not job.running:
-                self._forget(branch)
-                return f"{branch}: {job.status.replace('_', ' ')} status cleared", True
-            if branch in self._stopping:
+        # Drop overlapping presses for this bookmark, including from another TUI.
+        # Keep jobs.lock free while the launcher waits for the session to stop.
+        locks = self.jobs_dir / "cancel"
+        private_dir(locks)
+        with (locks / f"{branch_slug(branch)}.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
                 return f"{branch}: cancel already requested", False
-            now = time.time()
-            last = self._stop_last.get(branch)
-            if last is not None and now - last < self.STOP_DEBOUNCE_S:
-                return f"{branch}: cancel already requested", False
-            stage = min(self._stop_stage.get(branch, 0), len(self.STOP_SIGNALS) - 1)
-            self._stop_stage[branch] = stage + 1
-            self._stop_last[branch] = now
-            rec = self._session_for(job, sessions)
-            session_id = job.session_id or (rec.session_id if rec else "")
-            if (
-                not job.host
-                and job.mode == "interactive"
-                and (session_id or job.external or job.run_id)
-            ):
-                more = len(self.STOP_SIGNALS) - 1 - stage
-                interactive = True
-                self._stopping.add(branch)
-            elif job.mode != "background" or job.pid <= 0:
-                if stage == len(self.STOP_SIGNALS) - 1:
-                    self._forget(branch)
-                    return f"{branch}: record forgotten (no process was signalled)", True
-                reason = (
-                    "interactive sessions are stopped from their terminal"
-                    if job.mode != "background"
-                    else f"invalid process id {job.pid}"
-                )
-                more = len(self.STOP_SIGNALS) - 1 - stage
-                return (
-                    f"{branch}: {reason}; x {more} more time{'s' * (more > 1)} forgets the record",
-                    False,
-                )
-            else:
-                sig = self.STOP_SIGNALS[stage]
-                try:
-                    # SIGINT reaches the launcher alone: a wrapper such as `uv run` forwards
-                    # it, so a group signal would arrive twice and abort the launcher's
-                    # capture. Later stages signal the whole group.
-                    (os.kill if sig == signal.SIGINT else os.killpg)(job.pid, sig)
-                except (ProcessLookupError, PermissionError) as exc:
-                    reason = (
-                        "process already gone"
-                        if isinstance(exc, ProcessLookupError)
-                        else f"not permitted to signal pid {job.pid}"
-                    )
-                    if sig != signal.SIGKILL:
-                        return f"{branch}: {reason}; press x again to escalate", False
-                    sent = reason
-                else:
-                    sent = f"sent {signal.Signals(sig).name}"
-                if sig != signal.SIGKILL:
-                    job.stop_requested = True
-                    self.save(job)
-                    more_txt = (
-                        "harder"
-                        if stage + 2 < len(self.STOP_SIGNALS)
-                        else "with SIGKILL and forget it"
-                    )
-                    return f"{branch}: {sent} (press x again to cancel {more_txt})", False
-                container = job.container_name or (rec.container_name if rec else "")
-                if job.host or not session_id:
-                    self._forget(branch)
-                    stopped = self._runtime_stop(job, container, rec) if not job.host else ""
-                    message = f"{branch}: {sent}, record forgotten"
-                    return (
-                        f"{message}; {stopped}" if stopped else f"{message} (no container to stop)"
-                    ), True
-                self._stopping.add(branch)
-
-        try:
-            result = self._stop_session(session_id)
-        except BaseException:
             with self._locked():
-                self._stopping.discard(branch)
-            raise
+                self.load()
+                job = self.jobs.get(branch)
+                if selected is not None and (
+                    job is None
+                    or _run_identity(job) != _run_identity(selected)
+                    or job.status != selected.status
+                ):
+                    return f"{branch}: run changed since selection, skipped", False
+                if job is None:
+                    return f"{branch}: nothing to cancel", False
+                pending = self._begin_cancel(job, sessions)
+                if isinstance(pending, str):
+                    return pending, branch not in self.jobs
 
-        with self._locked():
-            self._stopping.discard(branch)
-            self.load()
-            current = self.jobs.get(branch)
-            same = current is not None and (
-                current.started_at,
-                current.pid,
-                current.run_id,
-            ) == (job.started_at, job.pid, job.run_id)
-            if interactive:
-                if result in ("stopped", "stopping") and selected is not None:
-                    selected.stop_requested = True
-                if more:
-                    if same and current is not None:
-                        if current.running and result in ("stopped", "stopping"):
-                            current.stop_requested = True
-                            self.save(current)
-                        self._stop_last[branch] = time.time()
-                    detail = self._interactive_stop_detail(result, more)
-                    suffix = f"x {more} more time{'s' * (more > 1)} forgets the record"
-                    return f"{branch}: {detail}; {suffix}", False
-                if not same or current is None:
-                    return f"{branch}: run changed while stopping, skipped", False
-                detail = self._interactive_stop_detail(result, more)
-                fallback = ""
-                if result != "stopped" and current.running:
-                    fallback = self._runtime_stop(
-                        current, current.container_name or (rec.container_name if rec else ""), rec
-                    )
-                if fallback and result == "unresolved":
-                    detail = "session stop could not be confirmed"
-                self._forget(branch)
-                parts = (detail, fallback, "record forgotten")
-                return f"{branch}: " + "; ".join(part for part in parts if part), True
+            result = self._stop_session(pending.session_id) if not pending.job.host else ""
 
-            if same:
-                self._forget(branch)
-            message = f"{branch}: {sent}, record forgotten"
-            if result == "stopped":
-                return f"{message}; session stop confirmed", same
-            stopped = self._runtime_stop(job, container, rec)
-            if result == "stopping":
-                return (
-                    f"{message}; session is still stopping; {stopped}"
-                    if stopped
-                    else f"{message}; session is still stopping"
-                ), same
-            if stopped:
-                return f"{message}; {stopped}", same
+            with self._locked():
+                self.load()
+                current = self.jobs.get(branch)
+                if current is not None and _run_identity(current) == _run_identity(pending.job):
+                    self._stop_last[branch] = time.monotonic()
+                    if result in ("stopped", "stopping"):
+                        current.stop_requested = True
+                        self.save(current)
+                        if selected is not None:
+                            selected.stop_requested = True
+                else:
+                    current = None
+                return self._finish_cancel(pending, result, current)
+
+    def _finish_cancel(
+        self, pending: _SessionStop, result: str, current: JobRecord | None
+    ) -> tuple[str, bool]:
+        job = current or pending.job
+        branch, more, rec = job.branch, pending.more, pending.session
+        if result == "stopped":
+            detail = "session stop confirmed"
+        elif result == "stopping":
+            detail = "session is still stopping"
+            if more:
+                detail += "; press x again to check"
+        elif result == "unresolved":
+            detail = "session stop could not be confirmed; stop it from its terminal"
+        else:
+            detail = "no session to stop yet"
+        if more:
+            suffix = (
+                f"x {more} more time{'s' * (more > 1)} forgets the record"
+                if current is not None and current.running
+                else "run changed during stop"
+            )
+            return f"{branch}: {detail}; {suffix}", False
+
+        # The launcher could not confirm the stop, for example because the
+        # agent ignores SIGTERM. Stop the known container through the runtime.
+        container = job.container_name or (rec.container_name if rec else "")
+        fallback = self._runtime_stop(job, container, rec) if result != "stopped" else ""
+        forgotten = current is not None and current.running
+        if forgotten:
+            self._forget(branch)
+        record = "record forgotten" if forgotten else "run changed during stop"
+        if pending.signal_detail:
+            message = f"{branch}: {pending.signal_detail}, {record}"
+            if fallback:
+                if result == "stopping":
+                    return f"{message}; {detail}; {fallback}", forgotten
+                return f"{message}; {fallback}", forgotten
+            if result in ("stopped", "stopping"):
+                return f"{message}; {detail}", forgotten
             if result == "unresolved":
-                return f"{message}; session stop unresolved and container name is unknown", same
-            return f"{message} (no container to stop)", same
+                return (
+                    f"{message}; session stop unresolved and container name is unknown",
+                    forgotten,
+                )
+            return f"{message} (no container to stop)", forgotten
+        if fallback and result == "unresolved":
+            detail = "session stop could not be confirmed"
+        return f"{branch}: " + "; ".join(
+            part for part in (detail, fallback, record) if part
+        ), forgotten
+
+    def _begin_cancel(
+        self, job: JobRecord, sessions: dict[str, SessionRecord]
+    ) -> str | _SessionStop:
+        branch = job.branch
+        if not job.running:
+            self._forget(branch)
+            return f"{branch}: {job.status.replace('_', ' ')} status cleared"
+        now = time.monotonic()
+        last = self._stop_last.get(branch)
+        if last is not None and now - last < self.STOP_DEBOUNCE_S:
+            return f"{branch}: cancel already requested"
+        stage = min(self._stop_stage.get(branch, 0), len(self.STOP_SIGNALS) - 1)
+        self._stop_stage[branch] = stage + 1
+        self._stop_last[branch] = now
+        rec = self._session_for(job, sessions)
+        session_id = job.session_id or (rec.session_id if rec else "")
+        if (
+            not job.host
+            and job.mode == "interactive"
+            and (session_id or job.external or job.run_id)
+        ):
+            more = len(self.STOP_SIGNALS) - 1 - stage
+            return _SessionStop(replace(job), session_id, rec, more=more)
+        if job.mode != "background" or job.pid <= 0:
+            if stage == len(self.STOP_SIGNALS) - 1:
+                self._forget(branch)
+                return f"{branch}: record forgotten (no process was signalled)"
+            reason = (
+                "interactive sessions are stopped from their terminal"
+                if job.mode != "background"
+                else f"invalid process id {job.pid}"
+            )
+            more = len(self.STOP_SIGNALS) - 1 - stage
+            return f"{branch}: {reason}; x {more} more time{'s' * (more > 1)} forgets the record"
+        sig = self.STOP_SIGNALS[stage]
+        try:
+            # SIGINT reaches the launcher alone: a wrapper such as `uv run` forwards
+            # it, so a group signal would arrive twice and abort the launcher's
+            # capture. Later stages signal the whole group.
+            (os.kill if sig == signal.SIGINT else os.killpg)(job.pid, sig)
+        except (ProcessLookupError, PermissionError) as exc:
+            reason = (
+                "process already gone"
+                if isinstance(exc, ProcessLookupError)
+                else f"not permitted to signal pid {job.pid}"
+            )
+            if sig != signal.SIGKILL:
+                return f"{branch}: {reason}; press x again to escalate"
+            sent = reason
+        else:
+            sent = f"sent {signal.Signals(sig).name}"
+        if sig != signal.SIGKILL:
+            job.stop_requested = True
+            self.save(job)
+            more = "harder" if stage + 2 < len(self.STOP_SIGNALS) else "with SIGKILL and forget it"
+            return f"{branch}: {sent} (press x again to cancel {more})"
+        return _SessionStop(replace(job), session_id, rec, signal_detail=sent)
 
 
 def _session_ids(job: JobRecord) -> tuple[str, ...]:

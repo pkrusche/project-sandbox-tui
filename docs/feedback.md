@@ -114,6 +114,9 @@ the persisted task result.
 The queue shows process status and reported outcome separately. `P` shows the
 retained report, checks, state, and collection errors. Run details and log titles
 also show feedback; notifications include it when reporting is enabled.
+The report in the queue and run details uses field/value rows. Nested fields use
+JSON Pointer paths, such as `/checks/0/outcome`; `~1` represents a slash in a key
+and `~0` represents a tilde. Values use JSON notation to distinguish types.
 Reports are agent assertions, not independent verification. A workflow can
 require a separate host verification task when needed.
 

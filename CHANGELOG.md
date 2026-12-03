@@ -29,7 +29,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- Require `project-sandbox>=0.5,<0.6`.
+- `project-sandbox` package dependency updated to `>=0.5,<0.6`.
 - Run status follows the launcher's recorded outcome. Preparing sessions
   reserve their bookmark. `x` now asks the launcher to stop a known
   interactive sandbox session and checks its progress on subsequent presses.
@@ -418,7 +418,8 @@ Initial release.
   `sbx-tui config`, `sbx-tui doctor` and `--update-models`.
 - Project config is only loaded after review.
 
-[Unreleased]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.2.0...v0.3.0

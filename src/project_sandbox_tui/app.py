@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
-import json
 import os
 import shlex
 import signal
@@ -44,6 +43,7 @@ from project_sandbox_tui import (
     notify,
     octopus,
     reorganise,
+    report_display,
     security,
     terminal,
 )
@@ -167,6 +167,10 @@ def _ts(value: str) -> float:
     return _parse_ts(value)
 
 
+def _phase_suffix(phase: str) -> str:
+    return f" · {phase}" if phase and phase not in ("executing", "running") else ""
+
+
 def _clock(timestamp: float) -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(timestamp))
 
@@ -211,8 +215,7 @@ class Row:
                 if job.spec.operation:  # an integration of several branches
                     verb = "merging" if job.spec.operation == "merge" else "rebasing"
                     status = verb if job.mode == "background" else f"{verb} ({status})"
-                if job.phase and job.phase not in ("executing", "running"):
-                    status += f" · {job.phase}"
+                status += _phase_suffix(job.phase)
             else:
                 status = job.status.replace("_", " ")
                 if job.exit_code is not None and job.status != "completed":
@@ -224,9 +227,7 @@ class Row:
                     status += " · ⚠ findings"
         if sess is not None and (job is None or not job.running):
             glyph, colour = GLYPHS["external"]
-            status = "busy (other)"
-            if sess.phase and sess.phase not in ("executing", "running"):
-                status += f" · {sess.phase}"
+            status = "busy (other)" + _phase_suffix(sess.phase)
             if job is not None and job.findings.note:
                 status += " · ⚠ findings"
         if tag := self.task_tag():
@@ -2319,8 +2320,7 @@ class SandboxTUI(App[None]):
             with reservation as task:
                 job = self.jobs.record_external(
                     spec,
-                    None,
-                    lambda: self._sessions_now([spec.branch]),
+                    sessions=lambda: self._sessions_now([spec.branch]),
                     queue_id=task.id if task else "",
                     base_commit=partial(self.backend._description_commit, spec.branch)
                     if task
@@ -2578,14 +2578,13 @@ class SandboxTUI(App[None]):
         status = job.status.replace("_", " ")
         if job.exit_code is not None:
             status += f" (exit {job.exit_code})"
-        if job.running and job.phase and job.phase not in ("executing", "running"):
-            status += f" · {job.phase}"
-        agent_line = f"agent       {job.spec.label()} · {job.mode}"
+        if job.running:
+            status += _phase_suffix(job.phase)
+        lines = [f"last run    {status}", f"agent       {job.spec.label()} · {job.mode}"]
         if job.host:
-            agent_line += " · host"
+            lines[-1] += " · host"
         if job.external:
-            agent_line += " · external terminal"
-        lines = [f"last run    {status}", agent_line]
+            lines[-1] += " · external terminal"
         if job.failure_stage:
             lines.append(f"failure     {job.failure_stage}")
         lines.extend(job.findings.lines())
@@ -2605,7 +2604,7 @@ class SandboxTUI(App[None]):
         if job.feedback_path:
             lines += [f"run id      {job.run_id}", f"feedback    {job.feedback_detail()}"]
             if job.feedback_snapshot:
-                lines.append(json.dumps(job.feedback_snapshot, indent=2))
+                lines.append(report_display.report_table(job.feedback_snapshot))
         prompt = job.spec.prompt_text.strip().splitlines()
         if prompt:
             lines.append(f"prompt      {prompt[0]}" + (" …" if len(prompt) > 1 else ""))
@@ -2937,14 +2936,9 @@ class SandboxTUI(App[None]):
             session = self.sessions.get(name)
             if session is not None and (job is None or not job.running):
                 started = _ts(session.started_at)
-                phase = (
-                    f" · {session.phase}"
-                    if session.phase and session.phase not in ("executing", "running")
-                    else ""
-                )
                 parts.append(
                     f"busy (other): {session.agent} session {session.session_id}"
-                    + phase
+                    + _phase_suffix(session.phase)
                     + (f" since {_clock(started)}" if started else "")
                 )
             if history := self._history_lines(name):
@@ -2979,7 +2973,7 @@ class SandboxTUI(App[None]):
             if len(chosen) == 1
             else f"{len(chosen)} bookmarks"
         )
-        self.push_screen(MessageScreen(title, "\n\n".join(sections)))
+        self.push_screen(MessageScreen(title, "\n\n".join(sections), details=True))
 
     def action_op_log(self) -> None:
         """O: every creation, merge, rebase and run, starting at the highlighted bookmark."""
@@ -3137,11 +3131,8 @@ class SandboxTUI(App[None]):
         """Give the run node the outcome its job record took with it."""
         commit = ""
         if job.running:  # SIGKILLed, or a stuck record forgotten without a signal
-            status = (
-                "interrupted"
-                if (job.mode == "background" and job.pid > 0) or job.stop_requested
-                else "unknown"
-            )
+            interrupted = job.stop_requested or (job.mode == "background" and job.pid > 0)
+            status = "interrupted" if interrupted else "unknown"
         else:
             status = job.status
             branch = self.branch(job.branch)

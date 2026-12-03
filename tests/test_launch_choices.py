@@ -50,6 +50,26 @@ async def open_form(app: SandboxTUI, pilot: Any) -> tuple[LaunchScreen, AgentCon
     return form, form.query_one(AgentControls)
 
 
+def test_custom_agent_switch_restores_remembered_firewall_providers(
+    repo: Path, fake_cfg: Callable[..., Config]
+) -> None:
+    cfg = fake_cfg()
+    LastUsed(agent="claude", profile="", providers=["openai"]).save(repo)
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        form, controls = await open_form(app, pilot)
+        agent = controls.query_one("#agent", CycleField)
+        providers = controls.query_one("#providers", CycleField)
+        assert (agent.value, providers.value, providers.display) == ("claude", "none", False)
+        for value in ("pi", "opencode", "bash"):
+            agent.value = value
+            await pilot.pause()
+            assert providers.value == "openai" and providers.display
+            assert form.current_spec().providers == ("openai",)
+
+    run_app(repo, cfg, scenario)
+
+
 def status(controls: AgentControls) -> str:
     widget = controls.query_one("#agent-status", Static)
     return str(widget.render()) if widget.display else ""

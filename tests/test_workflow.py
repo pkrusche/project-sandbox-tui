@@ -105,7 +105,8 @@ def test_workflow_command_runs_plan_then_four_steps(
         assert all(str(screen.table.get_cell(t.id, "outcome")) == "success" for t in history)
         await pilot.press("P")
         details = await wait_for_screen(app, pilot, MessageScreen)
-        assert "spec / commits" in details.body and '"subject": "Add CSV"' in details.body
+        assert "spec / commits" in details.body
+        assert "/state/commits/0/subject" in details.body and '"Add CSV"' in details.body
 
     run_app(repo, cfg, scenario)
 

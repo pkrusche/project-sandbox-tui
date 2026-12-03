@@ -30,7 +30,6 @@ from project_sandbox_tui.config import Config, WorkspaceSkill
 from project_sandbox_tui.jobs import BusyError, JobManager, JobRecord
 from project_sandbox_tui.sandbox import (
     LaunchSpec,
-    build_argv,
     read_sessions,
     running_by_branch,
     runtime_command,
@@ -557,7 +556,7 @@ def test_real_stop_with_x(
         run("jj", "bookmark", "create", branch, "-r", "main", cwd=jj_repo)
         work = workspace_path(jj_repo, branch, None) / "work.txt"
         spec = LaunchSpec(branch, "bash", mode="interactive")
-        job = manager.record_external(spec, build_argv(cfg, jj_repo, spec))
+        job = manager.record_external(spec)
         primary, secondary = os.openpty()
         try:
             terminal = subprocess.Popen(
@@ -613,11 +612,13 @@ def test_real_stop_with_x(
         assert [(r.running, r.outcome) for r in records] == [(False, outcome)]
         assert _captured_work(job.summary_path, jj_repo), output.decode(errors="replace")[-4000:]
     finally:
-        if terminal is not None and terminal.poll() is None:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(terminal.pid, signal.SIGKILL)
-            terminal.wait(timeout=15)
-        if primary is not None:
-            with contextlib.suppress(OSError):
-                os.close(primary)
-        _cleanup(manager, cli, image)
+        try:
+            if terminal is not None and terminal.poll() is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(terminal.pid, signal.SIGKILL)
+                terminal.wait(timeout=15)
+        finally:
+            if primary is not None:
+                with contextlib.suppress(OSError):
+                    os.close(primary)
+            _cleanup(manager, cli, image)

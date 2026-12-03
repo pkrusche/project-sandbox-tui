@@ -44,7 +44,7 @@ from project_sandbox_tui.config import (
 )
 
 CACHE_NAME = "capabilities.json"
-CACHE_VERSION = 3  # launcher 0.5 networking, history and session options
+CACHE_VERSION = 4  # include runtime choices that doctor omits
 MAX_CACHE_BYTES = 256 * 1024
 MAX_AGE = timedelta(hours=24)
 
@@ -214,19 +214,19 @@ def discover(command: Sequence[str], runner: Runner | None = None) -> Capabiliti
         problems.append("`--help` lists no --agent choices")
     vcs_modes = parse_choices(help_text, "--vcs-access") or ()
     egress_modes = parse_choices(help_text, "--egress") or ()
+    choices = parse_choices(help_text, "--runtime") or ()
     runtimes: dict[str, RuntimeStatus] = {}
     auto = ""
     runtime_source: Literal["doctor", "help", "fallback"] = "fallback"
-    choices = parse_choices(help_text, "--runtime")
     # Only a launcher whose --help looks like project-sandbox's gets `doctor`:
     # anything else may treat it as a project path (the test fake does).
     result = probe(["doctor", "--json"], DOCTOR_TIMEOUT) if agents else None
     parsed = parse_doctor(result[1]) if result else None
     if parsed is not None:
         runtimes, auto = parsed
-        runtime_source = "doctor"
-        for name in choices or ():
+        for name in choices:
             runtimes.setdefault(name, RuntimeStatus("unknown"))
+        runtime_source = "doctor"
     else:
         if agents:
             reason = _last_line(result[1]) if result else "not run"

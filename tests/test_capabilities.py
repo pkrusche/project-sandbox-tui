@@ -58,6 +58,29 @@ def test_real_help_and_doctor_shapes() -> None:
     assert caps.mount and caps.help_ok and caps.problems == ()
 
 
+@pytest.mark.parametrize("reports_profile", [True, False])
+def test_05_runtime_choices_include_colima(reports_profile: bool) -> None:
+    help_text = (FIXTURES / "project-sandbox-0.5.0-help.txt").read_text()
+    report = json.loads((FIXTURES / "project-sandbox-0.5.0-doctor.json").read_text())
+    if not reports_profile:
+        report["checks"] = [check for check in report["checks"] if check["section"] != "colima"]
+    caps = caps_mod.discover(
+        ["ps"],
+        fake_runner(
+            {
+                "--version": (0, "project-sandbox 0.5.0"),
+                "--help": (0, help_text),
+                "doctor": (1, json.dumps(report)),
+            }
+        ),
+    )
+    assert caps.runtime_source == "doctor"
+    assert caps.runtimes["colima"] == RuntimeStatus("unknown")
+    assert caps.runtimes["docker"].status == "unavailable"
+    assert caps.runtimes["chroot"].status == "usable"
+    assert caps_mod.launch_problems(caps, agent="bash", runtime="colima") == []
+
+
 def test_missing_vcs_access_means_no_modes() -> None:
     old = HELP.replace("[--vcs-access {full,read-only,hidden}]", "")
     old = old.replace("--vcs-access {full,read-only,hidden}", "")
@@ -325,8 +348,9 @@ def test_launcher_05_flags_are_probed_and_cached(tmp_path: Path) -> None:
     saved = caps_mod.load(path)
     assert saved is not None and saved.provider_flags == caps.provider_flags
     assert saved.destination_flag and saved.caller_id and not saved.persist_history
-    text = path.read_text().replace('"version": 3', '"version": 2')
-    path.write_text(text)
+    data = json.loads(path.read_text())
+    data["version"] = 3  # previously cached runtime lists could omit Colima
+    path.write_text(json.dumps(data))
     assert caps_mod.load(path) is None
     fallback = caps_mod.fallback()
     assert fallback.provider_flags == ("anthropic", "openai")

@@ -33,6 +33,23 @@ def test_print_config_uses_the_working_copy(repo: Path, capsys: pytest.CaptureFi
     assert "--agent=claude" in claude_cmd and "--persist-agent-history" in claude_cmd
 
 
+@pytest.mark.parametrize(
+    ("agent", "flag"), [("pi", "--allow-openai"), ("claude", "--persist-agent-history")]
+)
+def test_dry_run_print_config_previews_network_and_history(
+    repo: Path, capsys: pytest.CaptureFixture[str], agent: str, flag: str
+) -> None:
+    (repo / ".project-sandbox-tui.toml").write_text(
+        f'[project]\nbase_image = "img"\n[defaults]\nagent = "{agent}"\n'
+        "[sandbox]\npersist_agent_history = true\n"
+    )
+    config.ProjectTrust.check(repo).trust(repo)
+    config.LastUsed(providers=["openai"]).save(repo)
+    assert main([str(repo), "--print-config", "--dry-run"]) == 0
+    command = capsys.readouterr().out.split("# interactive command for @\n", 1)[1]
+    assert "--dry-run" in command and flag in command
+
+
 def test_explicit_missing_config_is_an_error(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

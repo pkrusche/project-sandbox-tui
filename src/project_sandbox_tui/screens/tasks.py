@@ -224,7 +224,7 @@ class TasksScreen(Screen[None]):
             lines.append(f"ended       {_clock(_parse_ts(task.ended_at))}")
         lines += [f"pid         {task.pid}", f"output      {task.out_path}"]
         self.app.push_screen(
-            MessageScreen(f"{task.bookmark} {task.display_name}", "\n".join(lines))
+            MessageScreen(f"{task.bookmark} {task.display_name}", "\n".join(lines), details=True)
         )
 
     def action_cancel(self) -> None:

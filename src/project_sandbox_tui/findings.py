@@ -124,7 +124,7 @@ class Findings:
     def lines(self) -> list[str]:
         if not self.note:
             return []
-        lines = [self.note, *self.config_lines()]
+        lines = [f"findings    {self.note}", *self.config_lines()]
         if self.capture_status:
             lines.append(f"Capture: {self.capture_status}")
         if self.finalization_status:

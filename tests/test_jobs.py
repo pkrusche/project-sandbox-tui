@@ -6,8 +6,10 @@ import signal
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, tzinfo
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 import pytest
@@ -1294,6 +1296,62 @@ def test_hard_cancel_requests_launcher_stop_before_runtime(
         assert runtime.call_args.args[0] == ["docker", "stop", "isolated"]
         if outcome == "stopping":
             assert "session is still stopping" in message
+
+
+@pytest.mark.parametrize("replace_run", [False, True])
+@pytest.mark.parametrize("final_press", [False, True])
+def test_pending_session_stop_leaves_jobs_lock_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replace_run: bool, final_press: bool
+) -> None:
+    jobs = JobManager(tmp_path, Config())
+    other = JobManager(tmp_path, jobs.cfg, jobs.state_dir)
+    job = jobs.record_external(LaunchSpec("topic", "bash"), ["sandbox"])
+    job.session_id = "old-session"
+    jobs.save(job)
+    if final_press:
+        monkeypatch.setattr(jobs, "STOP_DEBOUNCE_S", 0)
+        monkeypatch.setattr(jobs, "_stop_session", lambda _: "stopping")
+        jobs.cancel("topic", {})
+        jobs.cancel("topic", {})
+    entered, release = Event(), Event()
+
+    def stop_session(session_id: str) -> str:
+        assert session_id == "old-session"
+        entered.set()
+        assert release.wait(10)
+        return "stopping"
+
+    monkeypatch.setattr(jobs, "_stop_session", stop_session)
+    monkeypatch.setattr(jobs, "STOP_DEBOUNCE_S", 0 if final_press else 60)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        stopping = pool.submit(jobs.cancel_selected, job, {})
+        try:
+            assert entered.wait(5)
+            repeated = pool.submit(other.cancel, "topic", {})
+            assert "cancel already requested" in repeated.result(timeout=5)
+            assert pool.submit(other.refresh, {}).result(timeout=5) == []
+            current = other.jobs["topic"]
+            if replace_run:
+                assert pool.submit(other.clear, "topic", force=True).result(timeout=5)
+                current = other.record_external(job.spec, ["replacement"])
+            else:
+                current.container_name = "discovered-during-stop"
+                other.save(current)
+        finally:
+            release.set()
+        message, forgotten = stopping.result(timeout=5)
+    assert "session is still stopping" in message
+    assert forgotten is (final_press and not replace_run)
+    other.load()
+    if forgotten:
+        assert "topic" not in other.jobs
+        assert other.history("topic")[0].container_name == "discovered-during-stop"
+    else:
+        assert other.jobs["topic"].run_id == current.run_id
+        assert other.jobs["topic"].stop_requested is not replace_run
+    if not replace_run and not final_press:
+        assert other.jobs["topic"].container_name == "discovered-during-stop"
+        assert "cancel already requested" in jobs.cancel("topic", {})
 
 
 def test_unknown_session_id_and_timed_out_stop(

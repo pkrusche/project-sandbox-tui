@@ -14,7 +14,8 @@ from textual.widgets import Input, TextArea
 from textual.widgets.data_table import ColumnKey
 
 from project_sandbox_tui.app import SandboxTUI
-from project_sandbox_tui.config import Config
+from project_sandbox_tui.config import Action, Config
+from project_sandbox_tui.findings import Findings
 from project_sandbox_tui.jobs import BusyError, JobManager
 from project_sandbox_tui.queue import BookmarkQueue, TaskQueue
 from project_sandbox_tui.sandbox import LaunchSpec
@@ -34,6 +35,32 @@ def prompt(text: str, branch: str = "feature/x") -> LaunchSpec:
 def prompts(queue: TaskQueue, branch: str = "feature/x") -> list[str]:
     queue.load()
     return [t.description for t in queue.get(branch).tasks]
+
+
+@pytest.mark.parametrize("require_success", [False, True])
+def test_feedback_success_action_skips_uncaptured_work(
+    repo: Path, fake_cfg: Callable[..., Config], require_success: bool
+) -> None:
+    cfg = fake_cfg()
+    cfg.actions["review"] = Action(prompt="review")
+    cfg.feedback.on_success = "review"
+    cfg.feedback.require_reported_success = require_success
+    jobs = JobManager(repo, cfg)
+    queue = TaskQueue(jobs.state_dir)
+    task = queue.add(prompt("report:success"))
+    assert queue.dispatch(jobs, lambda: {}, lambda _: None)[0].queue_id == task.id
+    wait_for(lambda: bool(jobs.refresh({})))
+    job = jobs.jobs["feature/x"]
+    assert job.reported_success
+    job.findings = Findings(capture_status="failed", workspace_path=str(repo / "kept"))
+    jobs.save(job)
+
+    assert queue.dispatch(jobs, lambda: {}, lambda _: None) == []
+    bookmark = queue.get("feature/x")
+    assert not bookmark.tasks and bookmark.paused is require_success
+    assert not bookmark.history[0].successor_id
+    if require_success:
+        assert job.findings.uncaptured in bookmark.error
 
 
 def test_persistent_editing_and_undo(tmp_path: Path) -> None:
