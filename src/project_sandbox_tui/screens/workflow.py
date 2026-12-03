@@ -237,6 +237,7 @@ class WorkflowProfilesScreen(ModalScreen[list[Selection] | None]):
                 setup.agent,
                 providers=setup.providers,
                 gateway=setup.gateway,
+                extra_args=setup.extra_args,
             )
             level_hint.update(Text(text))
         self.query_one(f"#stage-hint-{index}", Static).update(

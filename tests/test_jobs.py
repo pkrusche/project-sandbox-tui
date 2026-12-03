@@ -34,13 +34,33 @@ def bg(branch: str, prompt: str) -> LaunchSpec:
     return LaunchSpec(branch=branch, agent="claude", mode="background", prompt_text=prompt)
 
 
-def test_related_external_session_is_repository_scoped(repo: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize("prepared", [False, True], ids=["preparing", "custom-workspace"])
+def test_related_external_session_is_repository_scoped(
+    repo: Path, tmp_path: Path, prepared: bool
+) -> None:
+    workspace = str(tmp_path / "alternate" / "feature-x") if prepared else ""
     records = [
         SessionRecord(
-            "local", "", str(repo), "", "bash", "running", os.getpid(), "", bookmark="feature/x"
+            "local",
+            "",
+            str(repo),
+            workspace,
+            "bash",
+            "running",
+            os.getpid(),
+            "",
+            bookmark="feature/x",
         ),
         SessionRecord(
-            "foreign", "", str(tmp_path), "", "bash", "running", os.getpid(), "", bookmark="main"
+            "foreign",
+            "",
+            str(tmp_path),
+            workspace,
+            "bash",
+            "running",
+            os.getpid(),
+            "",
+            bookmark="main",
         ),
     ]
     sessions = running_by_branch(records, repo, ["@", "main", "feature/x"], None)
@@ -281,6 +301,22 @@ def test_external_session_closes_when_it_ends(repo: Path, fake_cfg: Callable[...
     jobs.record_external(spec, ["project-sandbox"])
     jobs.refresh({}, external_grace_s=-1)
     assert jobs.jobs["main"].status == "completed"
+
+
+def test_short_external_run_finishes_on_its_own_summary(
+    repo: Path, fake_cfg: Callable[..., Config]
+) -> None:
+    jobs = JobManager(repo, fake_cfg())
+    job = jobs.record_external(LaunchSpec("topic", "bash"))
+    summary = {"schema_version": 2, "outcome": "failure", "exit_code": 1, "failure_stage": "build"}
+    path = Path(job.summary_path)
+    path.write_text(json.dumps({"caller_id": job.run_id}))
+    assert jobs.refresh({}) == [] and job.running
+    path.write_text(json.dumps({**summary, "caller_id": "another-run"}))
+    assert jobs.refresh({}) == [] and job.running
+    path.write_text(json.dumps({**summary, "caller_id": job.run_id}))
+    assert jobs.refresh({}) == [job]
+    assert (job.status, job.failure_stage) == ("failed", "build")
 
 
 def test_force_clear_drops_stuck_record(repo: Path, fake_cfg: Callable[..., Config]) -> None:
@@ -660,8 +696,10 @@ def test_external_session_survives_one_missed_refresh(tmp_path: Path) -> None:
     jobs.refresh({"topic": session})
     jobs.refresh({})
     assert jobs.jobs["topic"].running  # never two misses in a row
-    jobs.refresh({})
+    replacement = SessionRecord("s2", "c2", str(tmp_path), "/ws/topic", "claude", "running", 1, "")
+    jobs.refresh({"topic": replacement})  # a new shell launch reuses the workspace
     assert jobs.jobs["topic"].status == "completed"
+    assert jobs.jobs["topic"].session_id == "s1"
 
 
 def test_now_always_has_microseconds(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1512,13 +1550,11 @@ def test_cancel_releases_lock_during_stop_session_and_debounces_concurrent_press
     assert "already requested" in jobs.cancel("topic", {})
 
 
-def test_record_external_builds_argv_with_caller_id_before_extra_args(tmp_path: Path) -> None:
+def test_record_external_keeps_run_id_when_extra_args_set_a_caller_id(tmp_path: Path) -> None:
     cfg = Config()
     cfg.project.base_image = "img"
-    cfg.sandbox.extra_args = ["--memory=8g"]
+    cfg.sandbox.extra_args = ["--caller-id=shared"]
     jobs = JobManager(tmp_path, cfg)
-    job = jobs.record_external(LaunchSpec("topic", "claude"), None)
-    caller_idx = next(i for i, a in enumerate(job.argv) if a.startswith("--caller-id="))
-    extra_idx = job.argv.index("--memory=8g")
-    summary_idx = next(i for i, a in enumerate(job.argv) if a.startswith("--json-summary="))
-    assert caller_idx < extra_idx < summary_idx
+    job = jobs.record_external(LaunchSpec("topic", "claude", extra_args=["--caller-id=profile"]))
+    assert [a for a in job.argv if a.startswith("--caller-id=")][-1] == f"--caller-id={job.run_id}"
+    assert f"--json-summary={job.summary_path}" in job.argv

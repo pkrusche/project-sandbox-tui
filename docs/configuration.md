@@ -386,9 +386,9 @@ flags:
 Level 2's package sources are `pypi.org` and `files.pythonhosted.org` for
 `python-uv`; `crates.io`, `index.crates.io` and `static.crates.io` for
 `rust-cargo`; and `registry.npmjs.org` for `node-npm`. A Dockerfile or base
-image adds none. With `network.internet_proxy` set, level 2 adds no
-`--extra-domain` (the launcher rejects it) and its preview says the proxy's
-policy decides which hosts are reachable. Levels 4 and 5 restrict repository
+image adds none. With `network.internet_proxy` set, level 2 omits
+`--extra-domain` and `--allow-github` because the proxy's policy decides
+which hosts are reachable. Levels 4 and 5 restrict repository
 metadata; source files stay writable.
 
 The launcher admits `network.extra_domains` on TCP port 443 and drops

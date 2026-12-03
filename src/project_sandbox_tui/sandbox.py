@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from project_sandbox import process_identity
+
 from project_sandbox_tui import capabilities, feedback_transport, security
 from project_sandbox_tui.config import (
     FAST_AGENTS,
@@ -292,9 +294,6 @@ def build_argv(
         argv.append("--fast")
     if spec.agent == "claude" and spec.persist_history and caps.persist_history:
         argv.append("--persist-agent-history")
-    if run_id and caps.caller_id:
-        argv.append(f"--caller-id={run_id}")
-
     # network: corporate settings for every launch, then the level's flags (or,
     # without a security level, the [network] flags as before levels existed)
     if n.internet_proxy:
@@ -318,7 +317,13 @@ def build_argv(
     level = security.effective_level(cfg, spec)
     if level is not None:
         argv += security.level_flags(
-            cfg, level, spec.agent, providers=spec.providers, gateway=spec.gateway, caps=caps
+            cfg,
+            level,
+            spec.agent,
+            providers=spec.providers,
+            gateway=spec.gateway,
+            caps=caps,
+            extra_args=spec.extra_args,
         )
     else:
         for domain in n.extra_domains:
@@ -327,8 +332,10 @@ def build_argv(
             argv.append("--allow-github")
         if n.no_firewall:
             argv.append("--no-firewall")
-        argv += security.destination_flags(cfg, level, caps)
-        argv += security.provider_flags(cfg, None, spec.providers, spec.gateway, caps)
+        argv += security.destination_flags(cfg, level, caps, spec.extra_args)
+        argv += security.provider_flags(
+            cfg, None, spec.providers, spec.gateway, caps, spec.extra_args
+        )
 
     # credentials
     if s.no_forward_credentials:
@@ -340,6 +347,9 @@ def build_argv(
 
     argv += s.extra_args
     argv += spec.extra_args
+    if run_id and caps.caller_id:
+        # The session and final summary must identify this reservation.
+        argv.append(f"--caller-id={run_id}")
 
     if feedback_dir is not None:
         argv += feedback_transport.mounts(feedback_dir)
@@ -426,7 +436,11 @@ def read_sessions(directory: Path | None = None) -> list[SessionRecord]:
             continue
         status = str(raw.get("status") or "")
         pid = raw.get("pid") if type(raw.get("pid")) is int else None
-        if status == "running" and not pid_alive(pid):
+        if status == "running" and (
+            pid is None
+            or not 0 < pid < 2**31
+            or process_identity.state(pid, raw.get("process_identity")) == "gone"
+        ):
             status = "orphaned"
         records.append(
             SessionRecord(
@@ -467,16 +481,15 @@ def running_by_branch(
     for rec in records:
         if not rec.running:
             continue
-        if rec.workspace_path:
-            name = by_path.get(str(Path(rec.workspace_path).resolve()))
-        elif (
-            rec.bookmark in branches
+        name = by_path.get(str(Path(rec.workspace_path).resolve())) if rec.workspace_path else None
+        if (
+            name is None
+            and rec.bookmark in branches
             and rec.project_path
             and str(Path(rec.project_path).resolve()) == root
         ):
+            # A standalone launcher can use a different --worktree-dir.
             name = rec.bookmark
-        else:
-            name = None
         if name is not None and (name not in out or rec.started_at >= out[name].started_at):
             out[name] = rec
     return out

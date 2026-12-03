@@ -54,13 +54,13 @@ At level 2, sbx-tui SHALL add `--extra-domain` for the package sources of
 
 ### Requirement: Level 2 behind an internet proxy
 When `network.internet_proxy` is set, a level 2 launch SHALL NOT add
-`--extra-domain` and SHALL state in its preview that the proxy's policy decides
+`--extra-domain` or `--allow-github` and SHALL state in its preview that the proxy's policy decides
 which hosts are reachable.
 
 #### Scenario: Corporate proxy
 - **GIVEN** `network.internet_proxy` is set in the global config
 - **WHEN** the user previews a level 2 launch
-- **THEN** the arguments contain `--internet-proxy` and no `--extra-domain`, and the preview says the proxy policy applies
+- **THEN** the arguments contain `--internet-proxy`, omit `--extra-domain` and `--allow-github`, and the preview says the proxy policy applies
 
 ### Requirement: Egress backend for levels 3 to 5
 `security.egress` SHALL choose the backend for levels 3 to 5: `sidecar`

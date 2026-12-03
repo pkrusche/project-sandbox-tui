@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from project_sandbox_tui import capabilities as caps_mod
 from project_sandbox_tui import catalogue
 from project_sandbox_tui.capabilities import Capabilities
@@ -65,9 +67,12 @@ def describe_level(
     *,
     providers: tuple[str, ...] = (),
     gateway: bool = False,
+    extra_args: Sequence[str] = (),
 ) -> str:
     """The level's flags and caveats, then why the launcher cannot run it."""
-    text = level_hint(cfg, level, agent, providers=providers, gateway=gateway, caps=caps)
+    text = level_hint(
+        cfg, level, agent, providers=providers, gateway=gateway, caps=caps, extra_args=extra_args
+    )
     if level is not None:
         default = project_level(cfg)
         if default is not None and level < default:

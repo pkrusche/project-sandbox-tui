@@ -3638,6 +3638,7 @@ class SandboxTUI(App[None]):
             gateway=spec.gateway,
             caps=self.capabilities,
             compact=True,
+            extra_args=spec.extra_args,
         )
 
     def _action_spec(

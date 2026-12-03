@@ -526,6 +526,7 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
                             profile.agent,
                             providers=tuple(profile.providers or ()),
                             gateway=profile.gateway,
+                            extra_args=profile.extra_args,
                         )
                     )
                 )

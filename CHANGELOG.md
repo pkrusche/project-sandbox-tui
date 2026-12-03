@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- External sessions keep their bookmark reservation when a standalone launcher
+  uses a different `--worktree-dir`. Finished sessions release their reservation
+  even when they finish between refreshes and the TUI only sees the summary.
+- Session tracking honors the launcher's process identity and keeps a new
+  session in the same workspace distinct from the previous run. The generated
+  caller ID takes precedence over shared and profile arguments.
+- Feedback successor actions honor their explicit `providers` list, including
+  an empty list. Launch commands and previews also account for egress and proxy
+  choices in shared, profile and custom arguments when adding firewall allowances.
+
 ## [0.5.0] - 2026-12-03
 
 ### Upgrade to project-sandbox 0.5

@@ -286,6 +286,24 @@ def test_session_reader_keeps_the_recorded_runtime_context(tmp_path: Path) -> No
     assert contexts == {"s": "colima-work", "t": ""}
 
 
+def test_session_with_recycled_launcher_pid_is_orphaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from project_sandbox import process_identity
+
+    pid = os.getpid()
+    identity = {"boot_id": "boot", "start_token": "current-process"}
+    monkeypatch.setattr(process_identity, "probe", lambda _: (identity, False))
+    record = {"pid": pid, "status": "running", "process_identity": identity}
+    (tmp_path / "live.json").write_text(json.dumps(record))
+    record["process_identity"] = {**identity, "start_token": "previous-process"}
+    (tmp_path / "stale.json").write_text(json.dumps(record))
+    assert {rec.session_id: rec.status for rec in read_sessions(tmp_path)} == {
+        "live": "running",
+        "stale": "orphaned",
+    }
+
+
 def test_sessions_match_custom_workspace_paths_through_symlinks(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()

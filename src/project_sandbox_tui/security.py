@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from project_sandbox_tui.capabilities import Capabilities
+from project_sandbox_tui.capabilities import Capabilities, flag_value
 from project_sandbox_tui.config import Config
 
 if TYPE_CHECKING:
@@ -74,12 +74,23 @@ def effective_level(cfg: Config, spec: LaunchSpec) -> int | None:
     return spec.level or cfg.security.level or None
 
 
-def _uses_firewall(cfg: Config, level: int | None, gateway: bool) -> bool:
-    if gateway or cfg.network.internet_proxy:
-        return False
+def _firewall_access(
+    cfg: Config, level: int | None, gateway: bool, extra_args: Sequence[str]
+) -> tuple[bool, bool]:
+    """Whether the effective launch accepts provider and destination allowances."""
+    args = [*cfg.sandbox.extra_args, *extra_args]
+    if cfg.network.internet_proxy or flag_value(args, "--internet-proxy"):
+        return False, False
     if level is None:
-        return not cfg.network.no_firewall
-    return level == 2 or (level >= 3 and cfg.security.egress == "firewall")
+        firewall = (
+            not cfg.network.no_firewall
+            and "--no-firewall" not in args
+            and flag_value(args, "--egress") in (None, "firewall")
+        )
+    else:
+        firewall = level == 2 or (level >= 3 and cfg.security.egress == "firewall")
+    direct = not (gateway or flag_value(args, "--agent-proxy"))
+    return firewall and direct, firewall and level in (None, 2)
 
 
 def provider_flags(
@@ -88,20 +99,19 @@ def provider_flags(
     providers: Sequence[str],
     gateway: bool,
     caps: Capabilities,
+    extra_args: Sequence[str] = (),
 ) -> list[str]:
-    if not _uses_firewall(cfg, level, gateway):
+    allow_providers, _ = _firewall_access(cfg, level, gateway, extra_args)
+    if not allow_providers:
         return []
     return [f"--allow-{p}" for p in dict.fromkeys(providers) if p in caps.provider_flags]
 
 
-def _uses_destinations(cfg: Config, level: int | None) -> bool:
-    return not cfg.network.internet_proxy and (
-        level == 2 or (level is None and not cfg.network.no_firewall)
-    )
-
-
-def destination_flags(cfg: Config, level: int | None, caps: Capabilities) -> list[str]:
-    if not _uses_destinations(cfg, level) or not caps.destination_flag:
+def destination_flags(
+    cfg: Config, level: int | None, caps: Capabilities, extra_args: Sequence[str] = ()
+) -> list[str]:
+    _, allow_destinations = _firewall_access(cfg, level, False, extra_args)
+    if not allow_destinations or not caps.destination_flag:
         return []
     return [f"--allow-destination={d}" for d in cfg.network.allow_destinations]
 
@@ -114,21 +124,22 @@ def level_flags(
     providers: Sequence[str] = (),
     gateway: bool = False,
     caps: Capabilities | None = None,
+    extra_args: Sequence[str] = (),
 ) -> list[str]:
     """Exactly the network and VCS flags ``level`` compiles to."""
     if level == 1:
         return ["--no-firewall"]
     caps = caps or Capabilities()
-    provider_args = provider_flags(cfg, level, providers, gateway, caps)
+    provider_args = provider_flags(cfg, level, providers, gateway, caps, extra_args)
     if level == 2:
         flags = ["--egress=firewall"]
         n = cfg.network
-        if not n.internet_proxy:  # the launcher rejects --extra-domain with a proxy
+        if not n.internet_proxy:  # the proxy controls which hosts are reachable
             domains = [*BUILD_SOURCES.get(cfg.project.build, ()), *n.extra_domains]
             flags += [f"--extra-domain={domain}" for domain in dict.fromkeys(domains)]
-        if n.allow_github:
-            flags.append("--allow-github")
-        return [*flags, *destination_flags(cfg, level, caps), *provider_args]
+            if n.allow_github:
+                flags.append("--allow-github")
+        return [*flags, *destination_flags(cfg, level, caps, extra_args), *provider_args]
     flags = [f"--egress={cfg.security.egress}"]
     if level == 4:
         flags.append("--vcs-access=read-only")
@@ -146,13 +157,14 @@ def level_hint(
     gateway: bool = False,
     caps: Capabilities | None = None,
     compact: bool = False,
+    extra_args: Sequence[str] = (),
 ) -> str:
     """One line for previews: the level, its backend, flags and caveats."""
     caps = caps or Capabilities()
     if level is None:
         parts = ["no security level: network flags from [network] and extra arguments"]
-        if flags := destination_flags(cfg, level, caps) + provider_flags(
-            cfg, level, providers, gateway, caps
+        if flags := destination_flags(cfg, level, caps, extra_args) + provider_flags(
+            cfg, level, providers, gateway, caps, extra_args
         ):
             parts.append(" ".join(flags))
     else:
@@ -161,23 +173,28 @@ def level_hint(
             parts.append(f"egress {cfg.security.egress}")
         parts.append(
             " ".join(
-                level_flags(cfg, level, agent, providers=providers, gateway=gateway, caps=caps)
+                level_flags(
+                    cfg,
+                    level,
+                    agent,
+                    providers=providers,
+                    gateway=gateway,
+                    caps=caps,
+                    extra_args=extra_args,
+                )
             )
         )
     if level == 2 and cfg.network.internet_proxy:
         parts.append("the internet proxy's policy decides which hosts are reachable")
     if agent == "copilot" and level is not None and level >= 2:
         parts.append("Copilot also allows GitHub hosts (--allow-github is implied)")
-    if _uses_firewall(cfg, level, gateway):
+    allow_providers, allow_destinations = _firewall_access(cfg, level, gateway, extra_args)
+    if allow_providers:
         if set(providers).difference(caps.provider_flags):
             parts.append("launcher does not support the requested provider flags")
-        if agent in ("pi", "opencode") and not provider_flags(cfg, level, providers, gateway, caps):
+        if agent in ("pi", "opencode") and not set(providers).intersection(caps.provider_flags):
             parts.append("no model provider is reachable (see providers)")
-    if (
-        _uses_destinations(cfg, level)
-        and cfg.network.allow_destinations
-        and not caps.destination_flag
-    ):
+    if allow_destinations and cfg.network.allow_destinations and not caps.destination_flag:
         parts.append("launcher does not support --allow-destination")
     return " · ".join(parts)
 

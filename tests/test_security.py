@@ -162,11 +162,16 @@ def test_level_two_sources_per_build(
 def test_level_two_behind_an_internet_proxy(tmp_path: Path) -> None:
     cfg = cfg_with(
         project={"build": "python-uv"},
-        network={"internet_proxy": "http://proxy:3128", "extra_domains": ["example.org"]},
+        network={
+            "internet_proxy": "http://proxy:3128",
+            "extra_domains": ["example.org"],
+            "allow_github": True,
+        },
     )
     argv = argv_at(cfg, tmp_path, 2)
     assert "--internet-proxy=http://proxy:3128" in argv
     assert not any(a.startswith("--extra-domain") for a in argv)
+    assert "--allow-github" not in argv
     assert "proxy's policy decides" in security.level_hint(cfg, 2)
 
 
@@ -392,3 +397,28 @@ def test_firewall_hints_follow_discovery() -> None:
     assert "does not support the requested provider flags" in hint
     assert "no model provider is reachable" in hint
     assert "does not support --allow-destination" in hint
+
+
+@pytest.mark.parametrize(
+    ("shared", "extra", "provider", "destination"),
+    [
+        ([], ["--egress", "sidecar"], False, False),
+        (["--egress=sidecar"], ["--egress=firewall"], True, True),
+        (["--internet-proxy=http://proxy:3128"], [], False, False),
+        ([], ["--no-firewall"], False, False),
+        ([], ["--agent-proxy=http://gateway:4000"], False, True),
+    ],
+)
+def test_firewall_allowances_follow_launcher_overrides(
+    tmp_path: Path, shared: list[str], extra: list[str], provider: bool, destination: bool
+) -> None:
+    cfg = c.Config(project=c.Project(base_image="x"))
+    cfg.sandbox.extra_args = shared
+    cfg.network.allow_destinations = ["db.example.org:5432"]
+    spec = LaunchSpec("feat", "pi", model="model", extra_args=extra, providers=("openai",))
+    argv = build_argv(cfg, tmp_path, spec)
+    assert ("--allow-openai" in argv) is provider
+    assert ("--allow-destination=db.example.org:5432" in argv) is destination
+    hint = security.level_hint(cfg, None, "pi", providers=spec.providers, extra_args=extra)
+    assert ("--allow-openai" in hint) is provider
+    assert ("--allow-destination=db.example.org:5432" in hint) is destination

@@ -379,6 +379,28 @@ def test_feedback_successors_apply_configured_launch_overrides(
     finish(jobs)
 
 
+@pytest.mark.parametrize("providers", [[], ["openai"]])
+def test_feedback_successor_uses_the_actions_provider_list(
+    repo: Path, fake_cfg: Callable[..., Config], providers: list[str]
+) -> None:
+    cfg = fake_cfg()
+    cfg.feedback.on_success = "review"
+    cfg.feedback.max_steps = 2
+    cfg.actions["review"] = Action(prompt="report:success", agent="pi", providers=providers)
+    jobs = JobManager(repo, cfg)
+    queue = TaskQueue(jobs.state_dir)
+    parent = spec()
+    parent.providers, parent.level = ("anthropic",), 2
+    queue.add(parent)
+    queue.dispatch(jobs, lambda: {}, lambda _: None)
+    finish(jobs)
+    [successor] = queue.dispatch(jobs, lambda: {}, lambda _: None)
+    assert successor.spec.providers == tuple(providers)
+    assert "--allow-anthropic" not in successor.argv
+    assert ("--allow-openai" in successor.argv) == ("openai" in providers)
+    finish(jobs)
+
+
 def test_unresolvable_successor_waits_for_config_repair(
     repo: Path, fake_cfg: Callable[..., Config]
 ) -> None:

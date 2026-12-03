@@ -196,6 +196,9 @@ Completion updates the row, shows a toast, rings the bell (`ui.bell`) and sends
 a desktop notification via `osascript` (macOS), `notify-send` (Linux) or
 `ui.notify_command`.
 
+The launcher's recorded outcome determines the status. The exit codes below
+apply when the summary has no recognized outcome.
+
 | Exit code | Status |
 |---|---|
 | `0` | Completed |

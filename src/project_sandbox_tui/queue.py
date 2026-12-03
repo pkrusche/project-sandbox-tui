@@ -853,6 +853,8 @@ class TaskQueue:
         )
         if action.has_own_settings:
             spec.profile = spec.persona = spec.provider = ""
+            if action.providers is not None:
+                spec.providers = tuple(action.providers)
             if action.agent and action.agent != parent.agent:
                 spec.agent, spec.model, spec.gateway, spec.fast = action.agent, "", False, False
             spec.model = action.model or spec.model

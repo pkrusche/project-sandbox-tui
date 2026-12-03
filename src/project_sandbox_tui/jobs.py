@@ -978,7 +978,11 @@ class JobManager:
         if job.run_id and by_caller and (record := by_caller.get(job.run_id)):
             return record
         record = sessions.get(job.branch)
-        return record if record and record.caller_id in ("", job.run_id) else None
+        if record and record.caller_id:
+            return record if record.caller_id == job.run_id else None
+        if record and job.session_id and record.session_id != job.session_id:
+            return None  # a different launcher reused the workspace
+        return record
 
     def refresh(
         self,
@@ -1074,16 +1078,20 @@ class JobManager:
                         job.session_seen = True
                         self.save(job)
                     continue
-                # Done once the session we saw has gone, or if none ever showed
-                # up within the grace period (which covers the image build).
+                # A short run may publish its final summary between refreshes.
+                summary = self._read_summary(job) or {}
                 if job.session_seen:
                     self._missed[run] = self._missed.get(run, 0) + 1
                     if self._missed[run] < EXTERNAL_MISSES:
                         continue
                 elif now - _parse_ts(job.started_at) <= external_grace_s:
-                    continue
+                    code = summary.get("exit_code")
+                    if (
+                        status_for_summary(summary, code if type(code) is int else None)
+                        == "orphaned"
+                    ):
+                        continue
                 self._missed.pop(run, None)
-                summary = self._read_summary(job) or {}
                 self._apply_summary(job, summary, None, missing_status="completed")
                 job.ended_at = _now()
                 self._collect_feedback(job, final=True)
