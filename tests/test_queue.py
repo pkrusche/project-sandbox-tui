@@ -912,3 +912,32 @@ def test_valid_journal_repairs_corrupt_task_record(
     (queue.tasks_dir / f"{task.id}.json").write_text("{")
     assert prompts(queue) == ["recover this"]
     assert not queue.journal.exists()
+
+
+@pytest.mark.parametrize("require_success", [False, True])
+def test_feedback_policy_honors_failed_capture(
+    repo: Path,
+    fake_cfg: Callable[..., Config],
+    require_success: bool,
+) -> None:
+    from project_sandbox_tui.config import Action
+
+    cfg = fake_cfg()
+    cfg.actions["review"] = Action("review {bookmark}")
+    cfg.feedback.on_success = "review"
+    cfg.feedback.require_reported_success = require_success
+    jobs = JobManager(repo, cfg)
+    queue = TaskQueue(jobs.state_dir)
+    queue.add(prompt("sleep:0.05 report:success capture:failed"))
+    queue.dispatch(jobs, lambda: {}, lambda _: None)
+    wait_for(lambda: bool(jobs.refresh({})))
+    queue.dispatch(jobs, lambda: {}, lambda _: None)
+    q = queue.get("feature/x")
+    assert q.tasks == []
+    assert q.history[0].decision != "action review"
+    if require_success:
+        assert q.paused
+        assert "not captured" in q.error and "feature-x" in q.error
+    else:
+        assert not q.paused
+        assert q.history[0].decision == "continue"

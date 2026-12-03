@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
 ### Upgrade to project-sandbox 0.5
 
 - Upgrade the launcher to 0.5.0 or newer in the 0.5 series. Each sandbox
@@ -27,6 +29,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Require `project-sandbox>=0.5,<0.6`.
 - Run status follows the launcher's recorded outcome. Preparing sessions
   reserve their bookmark. `x` now asks the launcher to stop a known
   interactive sandbox session and checks its progress on subsequent presses.

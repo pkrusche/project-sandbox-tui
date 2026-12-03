@@ -3836,3 +3836,104 @@ def test_notifications_include_findings_and_failure_stage(
         assert "failed during build" in send.call_args.args[1]
 
     run_app(repo, fake_cfg(), scenario)
+
+
+def test_executing_phase_hidden_and_details_keep_host_external_on_agent_line(
+    repo: Path, fake_cfg: Callable[..., Config]
+) -> None:
+    from project_sandbox_tui.app import Row
+    from project_sandbox_tui.findings import ConfigChange, Findings
+    from project_sandbox_tui.jobs import JobRecord, _now
+    from project_sandbox_tui.sandbox import LaunchSpec, SessionRecord
+    from project_sandbox_tui.screens.dialogs import MessageScreen
+    from project_sandbox_tui.vcs import Branch
+
+    cfg = fake_cfg()
+    cfg.defaults.agent = "pi"
+    cfg.defaults.providers = ["anthropic"]
+    cfg.sandbox.persist_agent_history = True
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        branch = Branch("feature/x", "abc", "", 0)
+        for phase in ("executing", "running"):
+            running = JobRecord(
+                "feature/x",
+                LaunchSpec("feature/x", "claude", mode="background"),
+                1,
+                _now(),
+                phase=phase,
+            )
+            assert Row(branch, running, None).status()[2] == "running"
+            assert app._job_details(running)[0] == "last run    running"
+            sess = SessionRecord(
+                "s1", "c1", str(repo), "", "claude", "running", 1, _now(), phase=phase
+            )
+            assert Row(branch, None, sess).status()[2] == "busy (other)"
+
+        failed = JobRecord(
+            "feature/x",
+            LaunchSpec("feature/x", "claude"),
+            0,
+            _now(),
+            status="failed",
+            external=True,
+            host=True,
+            failure_stage="launch",
+            findings=Findings(config_changes=(ConfigChange("workspace", "a", "modified"),)),
+        )
+        details = app._job_details(failed)
+        assert details[1].endswith("· host · external terminal")
+        assert details[2] == "failure     launch"
+        assert "host" not in details[-1] and "external terminal" not in details[-1]
+
+        app.sessions["feature/x"] = SessionRecord(
+            "s2", "c2", str(repo), "", "codex", "running", 2, _now(), phase="preparing"
+        )
+        await pilot.press("j", "P")
+        screen = await wait_for_screen(app, pilot, MessageScreen)
+        assert "busy (other): codex session s2 · preparing" in screen.body
+        assert "--allow-anthropic" in screen.body
+        await pilot.press("escape")
+
+        app.cfg.defaults.agent = "claude"
+        await pilot.press("P")
+        screen = await wait_for_screen(app, pilot, MessageScreen)
+        assert "--persist-agent-history" in screen.body
+
+    run_app(repo, cfg, scenario)
+
+
+def test_record_forgotten_marks_stop_requested_interactive_run_as_interrupted(
+    repo: Path, fake_cfg: Callable[..., Config]
+) -> None:
+    from project_sandbox_tui.jobs import JobRecord, _now
+    from project_sandbox_tui.sandbox import LaunchSpec
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        stopped = JobRecord(
+            "feature/x",
+            LaunchSpec("feature/x", "claude"),
+            0,
+            _now(),
+            external=True,
+            stop_requested=True,
+        )
+        app._record_run(stopped)
+        app._record_forgotten(stopped)
+        head = app.graph.state.head("feature/x")
+        assert head is not None and head.status == "interrupted"
+
+        unstopped = JobRecord(
+            "feature/x",
+            LaunchSpec("feature/x", "claude"),
+            0,
+            _now(),
+            external=True,
+            stop_requested=False,
+        )
+        app._record_run(unstopped)
+        app._record_forgotten(unstopped)
+        head = app.graph.state.head("feature/x")
+        assert head is not None and head.status == "unknown"
+
+    run_app(repo, fake_cfg(), scenario)

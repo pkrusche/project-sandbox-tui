@@ -1256,7 +1256,7 @@ def test_colima_fallback_refuses_a_foreign_context(
     assert "check container ctr in colima" in message
 
 
-@pytest.mark.parametrize("outcome", ["stopped", "unresolved"])
+@pytest.mark.parametrize("outcome", ["stopped", "stopping", "unresolved"])
 def test_hard_cancel_requests_launcher_stop_before_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
 ) -> None:
@@ -1284,13 +1284,16 @@ def test_hard_cancel_requests_launcher_stop_before_runtime(
     monkeypatch.setattr(subprocess, "Popen", runtime)
     assert "SIGINT" in jobs.cancel("topic", {})
     assert "SIGTERM" in jobs.cancel("topic", {})
-    assert "SIGKILL" in jobs.cancel("topic", {})
+    message = jobs.cancel("topic", {})
+    assert "SIGKILL" in message
     assert signal_group.call_args.args == (12345, signal.SIGKILL)
     stop.assert_called_once_with("abc")
     if outcome == "stopped":
         runtime.assert_not_called()
     else:
         assert runtime.call_args.args[0] == ["docker", "stop", "isolated"]
+        if outcome == "stopping":
+            assert "session is still stopping" in message
 
 
 def test_unknown_session_id_and_timed_out_stop(
@@ -1337,3 +1340,64 @@ def test_findings_are_bounded_and_round_trip(tmp_path: Path) -> None:
     assert (first.tree, first.path, first.kind) == ("workspace", ".vscode/tasks.json", "modified")
     assert "capture could not be verified" in findings.note
     assert findings == finished.findings
+
+
+def test_cancel_releases_lock_during_stop_session_and_debounces_concurrent_presses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    jobs = JobManager(tmp_path, Config())
+    job = JobRecord(
+        "topic",
+        LaunchSpec("topic", "claude"),
+        0,
+        "2026-01-01T00:00:00Z",
+        external=True,
+        session_id="abc",
+    )
+    jobs.save(job)
+    other = JobManager(tmp_path, Config())
+    entered, release = threading.Event(), threading.Event()
+    calls: list[str] = []
+
+    def slow_stop(_self: JobManager, sid: str) -> str:
+        calls.append(sid)
+        entered.set()
+        assert release.wait(5)
+        return "stopping"
+
+    monkeypatch.setattr(JobManager, "_stop_session", slow_stop)
+    first_result: list[str] = []
+
+    def run_first() -> None:
+        first_result.append(jobs.cancel("topic", {}))
+
+    t = threading.Thread(target=run_first)
+    t.start()
+    assert entered.wait(5)
+    # Lock is NOT held across _stop_session: another instance can lock and load immediately.
+    with other._locked():
+        other.load()
+    # A concurrent press on the same branch does not block or escalate past debounce.
+    second = jobs.cancel("topic", {})
+    assert "already requested" in second
+    release.set()
+    t.join(timeout=5)
+    assert "still stopping" in first_result[0]
+    assert calls == ["abc"]
+    assert jobs.jobs["topic"].stop_requested is True
+    # Pressing immediately after completion is also debounced within STOP_DEBOUNCE_S.
+    assert "already requested" in jobs.cancel("topic", {})
+
+
+def test_record_external_builds_argv_with_caller_id_before_extra_args(tmp_path: Path) -> None:
+    cfg = Config()
+    cfg.project.base_image = "img"
+    cfg.sandbox.extra_args = ["--memory=8g"]
+    jobs = JobManager(tmp_path, cfg)
+    job = jobs.record_external(LaunchSpec("topic", "claude"), None)
+    caller_idx = next(i for i, a in enumerate(job.argv) if a.startswith("--caller-id="))
+    extra_idx = job.argv.index("--memory=8g")
+    summary_idx = next(i for i, a in enumerate(job.argv) if a.startswith("--json-summary="))
+    assert caller_idx < extra_idx < summary_idx

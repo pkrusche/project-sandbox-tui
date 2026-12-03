@@ -137,7 +137,7 @@ def main() -> int:
         "schema_version": 2,
         "session_id": sid,
         "caller_id": args.caller_id,
-        "phase": "running",
+        "phase": "executing",
         "bookmark": args.branch,
         "container_name": f"project-sandbox-{sid}",
         "project_path": str(repo),

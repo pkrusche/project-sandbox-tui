@@ -900,7 +900,11 @@ class TaskQueue:
                     else:
                         queue.paused, queue.error = True, "feedback retry limit reached"
                         task.decision = queue.error
-                elif job.exit_code == 0 and result in feedback.OUTCOMES:
+                elif (
+                    job.exit_code == 0
+                    and result in feedback.OUTCOMES
+                    and (result != "success" or job.reported_success)
+                ):
                     action_name = getattr(policy, f"on_{result}")
                     if action_name:
                         if task.step >= policy.max_steps:
@@ -926,7 +930,8 @@ class TaskQueue:
                     and not queue.paused
                 ):
                     queue.paused = True
-                    queue.error = f"feedback policy paused: {job.status}; {job.feedback_detail()}"
+                    detail = job.findings.uncaptured or f"{job.status}; {job.feedback_detail()}"
+                    queue.error = f"feedback policy paused: {detail}"
                     task.decision = queue.error
                 elif not task.decision:
                     task.decision = "continue"

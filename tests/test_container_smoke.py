@@ -533,6 +533,7 @@ def test_real_stop_with_x(
     monkeypatch.setenv("JJ_EMAIL", "smoke@example.invalid")
     manager = JobManager(jj_repo, cfg)
     terminal: subprocess.Popen[bytes] | None = None
+    primary: int | None = None
     try:
         # An unsupervised run stops on the first press.
         branch = "stop/background"
@@ -558,17 +559,19 @@ def test_real_stop_with_x(
         spec = LaunchSpec(branch, "bash", mode="interactive")
         job = manager.record_external(spec, build_argv(cfg, jj_repo, spec))
         primary, secondary = os.openpty()
-        terminal = subprocess.Popen(
-            launchers.resolve_executable(job.argv),
-            stdin=secondary,
-            stdout=secondary,
-            stderr=secondary,
-            cwd=jj_repo,
-            start_new_session=True,
-            preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0),
-            env={**os.environ, "TERM": "xterm"},
-        )
-        os.close(secondary)
+        try:
+            terminal = subprocess.Popen(
+                launchers.resolve_executable(job.argv),
+                stdin=secondary,
+                stdout=secondary,
+                stderr=secondary,
+                cwd=jj_repo,
+                start_new_session=True,
+                preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0),
+                env={**os.environ, "TERM": "xterm"},
+            )
+        finally:
+            os.close(secondary)
         output = bytearray()
 
         def drain() -> None:
@@ -614,4 +617,7 @@ def test_real_stop_with_x(
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(terminal.pid, signal.SIGKILL)
             terminal.wait(timeout=15)
+        if primary is not None:
+            with contextlib.suppress(OSError):
+                os.close(primary)
         _cleanup(manager, cli, image)

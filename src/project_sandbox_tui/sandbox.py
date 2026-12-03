@@ -327,7 +327,7 @@ def build_argv(
             argv.append("--allow-github")
         if n.no_firewall:
             argv.append("--no-firewall")
-        argv += security.destination_flags(cfg, caps)
+        argv += security.destination_flags(cfg, caps, level=None)
         argv += security.provider_flags(cfg, None, spec.providers, spec.gateway, caps)
 
     # credentials

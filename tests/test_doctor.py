@@ -756,3 +756,25 @@ def test_doctor_reports_history_mode() -> None:
         "sandbox.extra_args",
         "profiles.keep.persist_agent_history",
     }
+
+
+def test_colima_runtime_passes_doctor_after_050_discovery(repo: Path) -> None:
+    from project_sandbox_tui.config import ProjectTrust
+
+    help_050 = (FIXTURES / "project-sandbox-0.5.0-help.txt").read_text()
+    doctor_050 = (FIXTURES / "project-sandbox-0.5.0-doctor.json").read_text()
+    (repo / ".project-sandbox-tui.toml").write_text(
+        '[project]\nbase_image = "img"\n[sandbox]\nruntime = "colima"\n'
+    )
+    ProjectTrust.check(repo).trust(repo)
+    responses = {
+        "jj --version": (0, "jj 0.47.1"),
+        "project-sandbox --version": (0, "project-sandbox 0.5.0"),
+        "project-sandbox --help": (0, help_050),
+        "project-sandbox doctor --json": (0, doctor_050),
+        "docker --context colima-project-sandbox info": (0, "Server Version: 28"),
+    }
+    checks = by_name(doctor.run_checks(repo, runner=runner(responses), which=lambda c: f"/bin/{c}"))
+    assert "sandbox.runtime" not in checks
+    assert checks["container runtime"].status == "ok"
+    assert "'project-sandbox'" in checks["container runtime"].detail

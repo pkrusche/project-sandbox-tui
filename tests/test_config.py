@@ -616,6 +616,17 @@ def test_resolve_action_settings() -> None:
     )
     assert (same_agent.agent, same_agent.model, same_agent.effort) == ("pi", "pi-model", "low")
 
+    cfg.defaults.agent = "pi"
+    cfg.defaults.providers = ["anthropic"]
+    model_only = c.resolve_action_settings(
+        cfg, c.LastUsed(), c.Action("p", model="sonnet"), c.ACTION_SETTINGS
+    )
+    assert model_only.agent == "pi" and model_only.providers == ("anthropic",)
+    remembered = c.resolve_action_settings(
+        cfg, c.LastUsed(providers=["openai"]), c.Action("p", effort="high"), c.ACTION_SETTINGS
+    )
+    assert remembered.providers == ("openai",)
+
 
 def test_bash_gateway_model_survives_profile_and_custom_action_resolution() -> None:
     cfg = c.Config()
@@ -1102,6 +1113,13 @@ def test_invalid_provider_allow_list(catalogue_table: dict, message: str) -> Non
         ({"network": {"allow_destinations": ["db.example.org"]}}, "db.example.org"),
         ({"network": {"allow_destinations": ["db.example.org:65536"]}}, "65536"),
         ({"network": {"allow_destinations": ["[invalid]:9000"]}}, "invalid"),
+        ({"network": {"allow_destinations": ["bad_host:443"]}}, "bad_host:443"),
+        ({"network": {"allow_destinations": ["-bad:443"]}}, "-bad:443"),
+        ({"network": {"allow_destinations": ["...:443"]}}, r"\.\.\.:443"),
+        ({"network": {"allow_destinations": ["127.0.0.1:5432"]}}, "127.0.0.1:5432"),
+        ({"network": {"allow_destinations": ["[::1]:5432"]}}, r"\[::1\]:5432"),
+        ({"network": {"allow_destinations": ["10.0.0.1:5432"]}}, "10.0.0.1:5432"),
+        ({"network": {"allow_destinations": ["[2001:db8::1]:5432"]}}, r"\[2001:db8::1\]:5432"),
         ({"profiles": {"pi": {"persist_agent_history": "yes"}}}, "must be true or false"),
     ],
 )
@@ -1116,7 +1134,7 @@ def test_launcher_05_settings() -> None:
             "profiles": {"pi": {"agent": "pi", "providers": ["anthropic"]}},
             "defaults": {"agent": "opencode", "providers": []},
             "actions": {"own": {"agent": "pi", "prompt": "x", "providers": ["openai"]}},
-            "network": {"allow_destinations": ["db.example.org:1", "[2001:db8::1]:65535"]},
+            "network": {"allow_destinations": ["db.example.org:1", "[2001:4860:4860::8888]:65535"]},
             "sandbox": {"persist_agent_history": True},
         }
     )
@@ -1124,5 +1142,5 @@ def test_launcher_05_settings() -> None:
     assert cfg.profiles["pi"].providers == ["anthropic"]
     assert cfg.defaults.providers == []
     assert cfg.actions["own"].to_dict()["providers"] == ["openai"]
-    assert cfg.network.allow_destinations == ["db.example.org:1", "[2001:db8::1]:65535"]
+    assert cfg.network.allow_destinations == ["db.example.org:1", "[2001:4860:4860::8888]:65535"]
     assert cfg.sandbox.persist_agent_history

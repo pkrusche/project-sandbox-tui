@@ -130,6 +130,7 @@ def resolve_launch(cfg: Config, repo: Path) -> tuple[Config, LaunchSpec]:
             api_key_env_file=[
                 str(cfg.resolve_path(path, repo)) for path in cfg.sandbox.api_key_env_file
             ],
+            persist_agent_history=False,
         ),
         network=replace(
             cfg.network,

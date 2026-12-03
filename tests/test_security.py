@@ -378,7 +378,19 @@ def test_provider_flags_follow_egress(
     argv = build_argv(cfg, tmp_path, spec)
     assert ("--allow-anthropic" in argv) is expected
     assert "--allow-openai" not in argv
-    assert ("--allow-destination=db.example.org:5432" in argv) is (level in (None, 2) and not proxy)
+    assert ("--allow-destination=db.example.org:5432" in argv) is (
+        (level == 2 or (level is None and not no_firewall)) and not proxy
+    )
+
+
+def test_destination_flags_and_hint_suppressed_with_no_firewall() -> None:
+    cfg = c.Config()
+    cfg.network.no_firewall = True
+    cfg.network.allow_destinations = ["db.example.org:5432"]
+    assert security.destination_flags(cfg, caps_mod.Capabilities(), level=None) == []
+    hint = security.level_hint(cfg, None, "pi", providers=("anthropic",))
+    assert "--allow-destination" not in hint
+    assert "--allow-anthropic" not in hint
 
 
 def test_firewall_hints_follow_discovery() -> None:

@@ -331,3 +331,24 @@ def test_launcher_05_flags_are_probed_and_cached(tmp_path: Path) -> None:
     fallback = caps_mod.fallback()
     assert fallback.provider_flags == ("anthropic", "openai")
     assert fallback.persist_history and fallback.destination_flag
+
+
+def test_050_fixtures_include_colima_runtime_alongside_doctor_json() -> None:
+    help_050 = (FIXTURES / "project-sandbox-0.5.0-help.txt").read_text()
+    doctor_050 = (FIXTURES / "project-sandbox-0.5.0-doctor.json").read_text()
+    caps = caps_mod.discover(
+        ["project-sandbox"],
+        fake_runner(
+            {
+                "--version": (0, "project-sandbox 0.5.0"),
+                "--help": (0, help_050),
+                "doctor": (0, doctor_050),
+            }
+        ),
+    )
+    assert caps.discovered and caps.version == "0.5.0"
+    assert caps.runtime_source == "doctor"
+    assert caps.runtimes["colima"] == RuntimeStatus("unknown")
+    assert caps_mod.launch_problems(caps, agent="bash", runtime="colima") == []
+    assert caps.provider_flags == ("anthropic", "openai")
+    assert caps.destination_flag and caps.persist_history and caps.caller_id

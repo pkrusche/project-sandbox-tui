@@ -118,6 +118,7 @@ or downloads preserve the previous catalog. The form warns if it is missing or
 over 30 days old.
 
 See [state storage](configuration.md#state-directory) for the catalog location.
+
 ## Firewall provider access
 
 Direct Pi and OpenCode sessions can admit Anthropic or OpenAI through the

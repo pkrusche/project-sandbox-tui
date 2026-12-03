@@ -17,12 +17,20 @@ def test_missing_repo_path_is_an_error(repo: Path, capsys: pytest.CaptureFixture
 
 
 def test_print_config_uses_the_working_copy(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (repo / ".project-sandbox-tui.toml").write_text('[project]\nbase_image = "img"\n')
+    (repo / ".project-sandbox-tui.toml").write_text(
+        '[project]\nbase_image = "img"\n'
+        '[defaults]\nagent = "pi"\nproviders = ["anthropic"]\n'
+        "[sandbox]\npersist_agent_history = true\n"
+    )
     config.ProjectTrust.check(repo).trust(repo)
     assert main([str(repo), "--print-config"]) == 0
     out = capsys.readouterr().out
     command = out.split("# interactive command for @\n", 1)[1]
-    assert "--branch" not in command and "--agent=claude" in command
+    assert "--branch" not in command and "--agent=pi" in command and "--allow-anthropic" in command
+    config.LastUsed(agent="claude").save(repo)
+    assert main([str(repo), "--print-config"]) == 0
+    claude_cmd = capsys.readouterr().out.split("# interactive command for @\n", 1)[1]
+    assert "--agent=claude" in claude_cmd and "--persist-agent-history" in claude_cmd
 
 
 def test_explicit_missing_config_is_an_error(

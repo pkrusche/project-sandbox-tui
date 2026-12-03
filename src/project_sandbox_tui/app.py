@@ -71,6 +71,7 @@ from project_sandbox_tui.config import (
     Workflow,
     WorkflowTrust,
     command_warning,
+    custom_providers,
     initial_choice,
     load,
     load_candidate,
@@ -210,7 +211,7 @@ class Row:
                 if job.spec.operation:  # an integration of several branches
                     verb = "merging" if job.spec.operation == "merge" else "rebasing"
                     status = verb if job.mode == "background" else f"{verb} ({status})"
-                if job.phase and job.phase != "running":
+                if job.phase and job.phase not in ("executing", "running"):
                     status += f" · {job.phase}"
             else:
                 status = job.status.replace("_", " ")
@@ -224,7 +225,7 @@ class Row:
         if sess is not None and (job is None or not job.running):
             glyph, colour = GLYPHS["external"]
             status = "busy (other)"
-            if sess.phase and sess.phase != "running":
+            if sess.phase and sess.phase not in ("executing", "running"):
                 status += f" · {sess.phase}"
             if job is not None and job.findings.note:
                 status += " · ⚠ findings"
@@ -2308,7 +2309,6 @@ class SandboxTUI(App[None]):
         self, spec: LaunchSpec, workflow: WorkflowRun | None = None, blocked_guidance: str = ""
     ) -> None:
         """Hand the session to tmux / zellij / screen / a custom terminal command."""
-        argv = build_argv(self.cfg, self.repo, spec)
         reservation = (
             self.queue.start_workflow(spec, workflow, self.jobs)
             if workflow
@@ -2319,7 +2319,7 @@ class SandboxTUI(App[None]):
             with reservation as task:
                 job = self.jobs.record_external(
                     spec,
-                    argv,
+                    None,
                     lambda: self._sessions_now([spec.branch]),
                     queue_id=task.id if task else "",
                     base_commit=partial(self.backend._description_commit, spec.branch)
@@ -2578,16 +2578,17 @@ class SandboxTUI(App[None]):
         status = job.status.replace("_", " ")
         if job.exit_code is not None:
             status += f" (exit {job.exit_code})"
-        if job.running and job.phase and job.phase != "running":
+        if job.running and job.phase and job.phase not in ("executing", "running"):
             status += f" · {job.phase}"
-        lines = [f"last run    {status}", f"agent       {job.spec.label()} · {job.mode}"]
+        agent_line = f"agent       {job.spec.label()} · {job.mode}"
+        if job.host:
+            agent_line += " · host"
+        if job.external:
+            agent_line += " · external terminal"
+        lines = [f"last run    {status}", agent_line]
         if job.failure_stage:
             lines.append(f"failure     {job.failure_stage}")
         lines.extend(job.findings.lines())
-        if job.host:
-            lines[-1] += " · host"
-        if job.external:
-            lines[-1] += " · external terminal"
         started = _ts(job.started_at)
         if started:
             lines.append(f"started     {_clock(started)} ({human_age(now - started)} ago)")
@@ -2925,7 +2926,8 @@ class SandboxTUI(App[None]):
         chosen = self._action_branches()
         if not chosen:
             return
-        d = resolve_launch_defaults(self.cfg, LastUsed.load(self.repo))
+        last = LastUsed.load(self.repo)
+        d = resolve_launch_defaults(self.cfg, last)
         sections = []
         for name in chosen:
             parts = []
@@ -2935,8 +2937,14 @@ class SandboxTUI(App[None]):
             session = self.sessions.get(name)
             if session is not None and (job is None or not job.running):
                 started = _ts(session.started_at)
+                phase = (
+                    f" · {session.phase}"
+                    if session.phase and session.phase not in ("executing", "running")
+                    else ""
+                )
                 parts.append(
                     f"busy (other): {session.agent} session {session.session_id}"
+                    + phase
                     + (f" since {_clock(started)}" if started else "")
                 )
             if history := self._history_lines(name):
@@ -2951,6 +2959,8 @@ class SandboxTUI(App[None]):
                     effort=d.effort,
                     fast=d.fast,
                     gateway=d.gateway,
+                    providers=custom_providers(self.cfg, last, d.agent),
+                    persist_history=self.cfg.sandbox.persist_agent_history,
                 )
                 command = self._spec_preview(spec)
             except ConfigError as exc:
@@ -3127,7 +3137,11 @@ class SandboxTUI(App[None]):
         """Give the run node the outcome its job record took with it."""
         commit = ""
         if job.running:  # SIGKILLed, or a stuck record forgotten without a signal
-            status = "interrupted" if job.mode == "background" and job.pid > 0 else "unknown"
+            status = (
+                "interrupted"
+                if (job.mode == "background" and job.pid > 0) or job.stop_requested
+                else "unknown"
+            )
         else:
             status = job.status
             branch = self.branch(job.branch)

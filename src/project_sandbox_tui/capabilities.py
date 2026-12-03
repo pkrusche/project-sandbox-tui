@@ -217,6 +217,7 @@ def discover(command: Sequence[str], runner: Runner | None = None) -> Capabiliti
     runtimes: dict[str, RuntimeStatus] = {}
     auto = ""
     runtime_source: Literal["doctor", "help", "fallback"] = "fallback"
+    choices = parse_choices(help_text, "--runtime")
     # Only a launcher whose --help looks like project-sandbox's gets `doctor`:
     # anything else may treat it as a project path (the test fake does).
     result = probe(["doctor", "--json"], DOCTOR_TIMEOUT) if agents else None
@@ -224,11 +225,12 @@ def discover(command: Sequence[str], runner: Runner | None = None) -> Capabiliti
     if parsed is not None:
         runtimes, auto = parsed
         runtime_source = "doctor"
+        for name in choices or ():
+            runtimes.setdefault(name, RuntimeStatus("unknown"))
     else:
         if agents:
             reason = _last_line(result[1]) if result else "not run"
             problems.append(f"`doctor --json` gave no runtime status: {reason}")
-        choices = parse_choices(help_text, "--runtime")
         if choices:
             runtimes = {name: RuntimeStatus("unknown") for name in choices}
             runtime_source = "help"

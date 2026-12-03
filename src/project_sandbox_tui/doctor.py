@@ -670,7 +670,7 @@ def _selections(
                         setup.effort,
                         setup.fast,
                         gateway=setup.gateway,
-                        providers=action.providers,
+                        providers=list(setup.providers) if not action.agent else action.providers,
                     ),
                 )
             )
@@ -875,7 +875,8 @@ def run_checks(
         caps = capabilities.fallback()
     else:  # doctor always probes fresh, and saves the result for the TUI
         caps = capabilities.refresh(command, repo, runner, force=True)
-    if caps.runtime_source != "doctor":
+    rt_status = caps.runtimes.get(cfg.sandbox.runtime)
+    if caps.runtime_source != "doctor" or (rt_status is not None and rt_status.status == "unknown"):
         checks.append(check_runtime(cfg, runner, which))
     checks += check_capabilities(cfg, caps)
     checks += check_security(cfg, caps)

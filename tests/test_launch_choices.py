@@ -477,3 +477,23 @@ def test_provider_controls_and_claude_history_preview(
         await wait_until(pilot, lambda: "Claude history is kept" in str(preview.render()))
 
     run_app(repo, cfg, scenario)
+
+
+def test_switching_agent_in_custom_mode_loads_remembered_providers(
+    repo: Path,
+    fake_cfg: Callable[..., Config],
+) -> None:
+    LastUsed(profile="", agent="claude", providers=["anthropic"]).save(repo)
+    cfg = fake_cfg()
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        form, controls = await open_form(app, pilot)
+        assert form.query_one("#profile", CycleField).value == "custom"
+        agent = controls.query_one("#agent", CycleField)
+        providers = controls.query_one("#providers", CycleField)
+        assert agent.value == "claude" and not providers.display
+        agent.value = "pi"
+        await wait_until(pilot, lambda: providers.display and providers.value == "anthropic")
+        assert form.current_spec().providers == ("anthropic",)
+
+    run_app(repo, cfg, scenario)

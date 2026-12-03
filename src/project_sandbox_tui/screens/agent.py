@@ -301,7 +301,13 @@ class AgentControls(Vertical):
         fast.value = "on" if self._fast_by_agent.get(event.value, False) else "off"
         self.query_one("#effort", CycleField).display = event.value != "bash"
         self._show_gateway(event.value)
-        self.query_one("#providers", CycleField).display = self._show_providers(event.value)
+        providers = self.query_one("#providers", CycleField)
+        providers.display = self._show_providers(event.value)
+        if not self.edit_profile:
+            with self.prevent(CycleField.Changed):
+                providers.value = _provider_choice(
+                    custom_providers(self.cfg, self.last, event.value)
+                )
         self._reset_model(event.value)
         self._update_status(event.value)
         self.post_message(self.Changed())

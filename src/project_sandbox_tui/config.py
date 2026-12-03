@@ -37,7 +37,7 @@ from project_sandbox_tui.catalogue import BUILTIN_PERSONAS, Persona
 from project_sandbox_tui.launchers import TERMINALS, fill_command
 
 # Fallbacks for when the launcher's --help cannot be read (see capabilities.py);
-# kept in step with project-sandbox 0.4.1.
+# kept in step with project-sandbox 0.5.0.
 AGENTS: tuple[str, ...] = ("claude", "codex", "opencode", "pi", "copilot", "bash")
 FAST_AGENTS: tuple[str, ...] = ("claude", "codex")
 GATEWAY_AGENTS: tuple[str, ...] = ("pi", "opencode", "bash")  # --agent-proxy
@@ -78,16 +78,59 @@ def _check_providers(key: str, values: list[str] | None) -> None:
         raise ConfigError(f"{key} accepts only anthropic and openai")
 
 
-def _valid_destination(value: str) -> bool:
-    match = re.fullmatch(r"(\[[^\[\]]+\]|[a-zA-Z0-9_.-]+):([0-9]{1,5})", value)
-    if not match or not 1 <= int(match[2]) <= 65535:
-        return False
-    if match[1].startswith("["):
-        try:
-            ipaddress.IPv6Address(match[1][1:-1])
-        except ValueError:
+_DESTINATION_HOSTNAME = re.compile(
+    r"(?=.{1,253}\.?$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(?:\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*\.?"
+)
+_LOCAL_NAT64 = ipaddress.IPv6Network("64:ff9b:1::/48")
+_IPV4_COMPATIBLE = ipaddress.IPv6Network("::/96")
+_DOCUMENTATION_V6 = ipaddress.IPv6Network("3fff::/20")
+_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
+
+
+def _is_public_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(address, ipaddress.IPv6Address):
+        if getattr(address, "scope_id", None):
             return False
-    return True
+        if address.ipv4_mapped:
+            return _is_public_address(address.ipv4_mapped)
+        if address in _LOCAL_NAT64 or address in _IPV4_COMPATIBLE or address in _DOCUMENTATION_V6:
+            return False
+        if address in _NAT64:
+            embedded = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+            return _is_public_address(embedded)
+        if (int(address) >> 32) & 0xFFFFFFFF in (
+            0x00005EFE,
+            0x02005EFE,
+        ) and not _is_public_address(ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)):
+            return False
+        if address.sixtofour and not _is_public_address(address.sixtofour):
+            return False
+        if address.teredo and any(not _is_public_address(part) for part in address.teredo):
+            return False
+    return address.is_global and not address.is_multicast and not address.is_reserved
+
+
+def _valid_destination(value: str) -> bool:
+    host, separator, port = value.rpartition(":")
+    if not separator or not port.isascii() or not port.isdecimal() or len(port) > 5:
+        return False
+    if not 1 <= int(port) <= 65535:
+        return False
+    bracketed = False
+    if host.startswith("[") and host.endswith("]") and ":" in host:
+        host = host[1:-1]
+        bracketed = True
+    elif ":" in host or host.startswith("[") or host.endswith("]"):
+        return False
+    if "%" in host:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if bracketed:
+            return False
+        return _DESTINATION_HOSTNAME.fullmatch(host) is not None
+    return _is_public_address(address)
 
 
 # ---------------------------------------------------------------- sections
@@ -1909,7 +1952,11 @@ def resolve_action_settings(
             fast=resolve_fast(cfg, last, agent),
             timeout=timeout,
             gateway=resolve_gateway(cfg, last, agent),
-            providers=tuple(action.providers or ()),
+            providers=(
+                custom_providers(cfg, last, agent)
+                if action.providers is None and not action.agent
+                else tuple(action.providers or ())
+            ),
             persist_history=cfg.sandbox.persist_agent_history,
         )
     return ActionSettings(

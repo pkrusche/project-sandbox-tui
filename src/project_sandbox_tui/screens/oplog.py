@@ -279,7 +279,7 @@ class OpLogScreen(Screen[None]):
             )
             if job:
                 if job.failure_stage:
-                    lines.append(f"failure      {job.failure_stage}")
+                    lines.append(f"failure     {job.failure_stage}")
                 lines.extend(job.findings.lines())
         if not state.is_current(node):
             lines.append("bookmark    deleted since (its history is kept)")

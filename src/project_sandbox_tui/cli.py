@@ -540,7 +540,8 @@ def _print_config(repo: Path, backend: JjBackend, cfg: config_mod.Config) -> int
     if not branches:
         return 0
     branch = branches[0]  # the working copy
-    d = config_mod.resolve_launch_defaults(cfg, config_mod.LastUsed.load(repo))
+    last = config_mod.LastUsed.load(repo)
+    d = config_mod.resolve_launch_defaults(cfg, last)
     print("\n# interactive command for", branch.name)
     try:
         spec = LaunchSpec(
@@ -550,6 +551,8 @@ def _print_config(repo: Path, backend: JjBackend, cfg: config_mod.Config) -> int
             effort=d.effort,
             fast=d.fast,
             gateway=d.gateway,
+            providers=config_mod.custom_providers(cfg, last, d.agent),
+            persist_history=cfg.sandbox.persist_agent_history,
         )
         print(shlex.join(build_argv(cfg, repo, spec)))
     except ConfigError as exc:

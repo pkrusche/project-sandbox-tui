@@ -376,6 +376,8 @@ def test_commit_review_provider_and_history_isolation(tmp_path: Path) -> None:
     assert not any(arg.startswith("--allow-destination") for arg in argv)
     cfg.profiles["review"] = AgentProfile(agent="claude", persist_agent_history=True)
     assert "--persist-agent-history" not in summary_argv(cfg, tmp_path)
+    isolated, _spec = summary.resolve_launch(cfg, tmp_path)
+    assert isolated.sandbox.persist_agent_history is False
     cfg.profiles["review"].extra_args = ["--persist-agent-history"]
     with pytest.raises(ConfigError, match="incompatible with isolated commit review"):
         summary_argv(cfg, tmp_path)

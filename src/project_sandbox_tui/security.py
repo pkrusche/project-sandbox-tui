@@ -94,8 +94,12 @@ def provider_flags(
     return [f"--allow-{p}" for p in dict.fromkeys(providers) if p in caps.provider_flags]
 
 
-def destination_flags(cfg: Config, caps: Capabilities) -> list[str]:
-    if cfg.network.internet_proxy or not caps.destination_flag:
+def destination_flags(cfg: Config, caps: Capabilities, *, level: int | None = None) -> list[str]:
+    if (
+        cfg.network.internet_proxy
+        or not caps.destination_flag
+        or (level is None and cfg.network.no_firewall)
+    ):
         return []
     return [f"--allow-destination={d}" for d in cfg.network.allow_destinations]
 
@@ -122,7 +126,7 @@ def level_flags(
             flags += [f"--extra-domain={domain}" for domain in dict.fromkeys(domains)]
         if n.allow_github:
             flags.append("--allow-github")
-        return [*flags, *destination_flags(cfg, caps), *provider_args]
+        return [*flags, *destination_flags(cfg, caps, level=level), *provider_args]
     flags = [f"--egress={cfg.security.egress}"]
     if level == 4:
         flags.append("--vcs-access=read-only")
@@ -145,7 +149,7 @@ def level_hint(
     caps = caps or Capabilities()
     if level is None:
         parts = ["no security level: network flags from [network] and extra arguments"]
-        if flags := destination_flags(cfg, caps) + provider_flags(
+        if flags := destination_flags(cfg, caps, level=level) + provider_flags(
             cfg, level, providers, gateway, caps
         ):
             parts.append(" ".join(flags))
@@ -167,7 +171,11 @@ def level_hint(
             parts.append("launcher does not support the requested provider flags")
         if agent in ("pi", "opencode") and not provider_flags(cfg, level, providers, gateway, caps):
             parts.append("no model provider is reachable (see providers)")
-    if level in (None, 2) and cfg.network.allow_destinations and not caps.destination_flag:
+    if (
+        (level == 2 or (level is None and not cfg.network.no_firewall))
+        and cfg.network.allow_destinations
+        and not caps.destination_flag
+    ):
         parts.append("launcher does not support --allow-destination")
     return " · ".join(parts)
 
