@@ -216,7 +216,8 @@ def _prepare(
             build_ca_certs=_copy_launch_files(cfg.network.build_ca_certs, root, "build.crt"),
         ),
     )
-    argv = build_argv(cfg, workspace, spec, paths, root / "feedback")
+    caps = capabilities.cached(cfg.sandbox_command(), backend.root)
+    argv = build_argv(cfg, workspace, spec, paths, root / "feedback", caps=caps, run_id=run_id)
     argv.append(f"--mount=type=bind,source={source},target={INPUT},readonly")
     return argv, paths
 

@@ -2298,7 +2298,7 @@ class SandboxTUI(App[None]):
             command = launchers.resolve_executable(job.argv)
             if workflow:
                 command = launchers.host_command(
-                    command, job.summary_path, intro=self._planning_intro(spec, workflow)
+                    command, job.runner_summary_path, intro=self._planning_intro(spec, workflow)
                 )
             launch = launchers.external_launch(
                 self.cfg.ui.terminal_mode(),

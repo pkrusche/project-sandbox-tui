@@ -132,7 +132,11 @@ def main() -> int:
     sid = datetime.now(UTC).strftime("%Y%m%dT%H%M%S") + "-" + os.urandom(6).hex()
     record_path = sessions / f"{sid}.json"
     record = {
+        "schema_version": 2,
         "session_id": sid,
+        "caller_id": args.caller_id,
+        "phase": "running",
+        "bookmark": args.branch,
         "container_name": f"project-sandbox-{sid}",
         "project_path": str(repo),
         "workspace_path": str(workspace),
@@ -182,7 +186,9 @@ def main() -> int:
         Path(args.json_summary).write_text(
             json.dumps(
                 {
+                    "schema_version": 2,
                     "session_id": sid,
+                    "caller_id": args.caller_id,
                     "container_name": record["container_name"],
                     "workspace_path": str(workspace),
                     "agent": args.agent,

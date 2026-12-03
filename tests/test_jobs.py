@@ -610,7 +610,7 @@ def test_replaced_and_forgotten_records_move_to_history(tmp_path: Path) -> None:
     assert jobs.cancel("topic", {}).endswith("status cleared")  # x on a finished run
     fresh = JobManager(tmp_path, Config())
     assert "topic" not in fresh.jobs  # history is not adopted as current records
-    assert [j.argv for j in fresh.history("topic")] == [["second"], ["first"]]
+    assert [j.argv[0] for j in fresh.history("topic")] == ["second", "first"]
     assert fresh.history("other") == []
 
 
@@ -655,7 +655,7 @@ def test_discarded_launch_stays_out_of_history(tmp_path: Path) -> None:
     failed = jobs.record_external(LaunchSpec("topic", "codex"), ["failed"])
     jobs.discard(failed)  # the terminal launcher failed: the run never started
     assert "topic" not in jobs.jobs
-    assert [j.argv for j in jobs.history("topic")] == [["first"]]
+    assert [j.argv[0] for j in jobs.history("topic")] == ["first"]
 
 
 @pytest.mark.parametrize("code", [0, 7, 130])

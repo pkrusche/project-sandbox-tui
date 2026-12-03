@@ -112,6 +112,7 @@ class JobRecord:
     host: bool = False
     queue_id: str = ""  # durable identity of a dispatched unsupervised task
     base_commit: str = ""  # pinned immediately before a queued launch
+    runner_summary_path: str = ""
 
     run_id: str = ""
     feedback_path: str = ""
@@ -203,6 +204,7 @@ class JobRecord:
             "host": self.host,
             "queue_id": self.queue_id,
             "base_commit": self.base_commit,
+            "runner_summary_path": self.runner_summary_path,
             "run_id": self.run_id,
             "feedback_path": self.feedback_path,
             "feedback_status": self.feedback_status,
@@ -242,6 +244,7 @@ class JobRecord:
             host=bool(raw.get("host")),
             queue_id=str(raw.get("queue_id") or ""),
             base_commit=str(raw.get("base_commit") or ""),
+            runner_summary_path=str(raw.get("runner_summary_path") or ""),
             run_id=str(raw.get("run_id") or ""),
             feedback_path=str(raw.get("feedback_path") or ""),
             feedback_status=str(raw.get("feedback_status") or "unsupported"),
@@ -566,7 +569,7 @@ class JobManager:
             run_id, feedback_dir = self._prepare_feedback(
                 spec, queue_id, previous_state, require_feedback=require_feedback
             )
-            argv = build_argv(self.cfg, self.repo, spec, paths, feedback_dir)
+            argv = build_argv(self.cfg, self.repo, spec, paths, feedback_dir, run_id=run_id)
             self._stop_stage.pop(spec.branch, None)
             self._stop_last.pop(spec.branch, None)
             private_dir(paths.log.parent)
@@ -654,10 +657,13 @@ class JobManager:
                 blocked_guidance=blocked_guidance,
             )
             try:
+                paths = self.new_run_paths(spec.branch) if not host and argv is None else None
+                if paths:
+                    private_dir(paths.summary.parent)
                 launch_argv = (
                     argv
                     if argv is not None
-                    else build_argv(self.cfg, self.repo, spec, feedback_dir=feedback_dir)
+                    else build_argv(self.cfg, self.repo, spec, paths, feedback_dir, run_id=run_id)
                 )
                 job = JobRecord(
                     branch=spec.branch,
@@ -669,6 +675,7 @@ class JobManager:
                     host=host,
                     queue_id=queue_id,
                     base_commit=commit,
+                    summary_path=str(paths.summary) if paths else "",
                 )
                 self._attach_feedback(job, run_id, feedback_dir)
                 self._archive(spec.branch)
@@ -766,14 +773,18 @@ class JobManager:
                 blocked_guidance=blocked_guidance,
             )
             try:
-                paths = self.new_run_paths(spec.branch) if host or feedback_dir else None
-                if paths:
-                    private_dir(paths.summary.parent)
+                paths = self.new_run_paths(spec.branch)
+                private_dir(paths.summary.parent)
+                runner_summary = ""
                 if feedback_dir and not host:
-                    assert paths is not None
                     argv = [*argv, *feedback_transport.mounts(feedback_dir)]
-                    if not queue_id:
-                        argv.append(f"--json-summary={paths.summary}")
+                if not host:
+                    argv = [*argv, f"--json-summary={paths.summary}"]
+                    caps = capabilities.cached(self.cfg.sandbox_command(), self.repo)
+                    if caps.caller_id:
+                        argv.append(f"--caller-id={run_id}")
+                    if queue_id:
+                        runner_summary = str(paths.summary.with_suffix(".runner.json"))
                 job = JobRecord(
                     branch=spec.branch,
                     spec=spec,
@@ -785,10 +796,10 @@ class JobManager:
                     host=host,
                     queue_id=queue_id,
                     base_commit=commit,
+                    summary_path=str(paths.summary),
+                    runner_summary_path=runner_summary,
                 )
                 self._attach_feedback(job, run_id, feedback_dir)
-                if paths:
-                    job.summary_path = str(paths.summary)
                 self._archive(spec.branch)
                 self.save(job)
             except Exception:
@@ -818,14 +829,21 @@ class JobManager:
                 return True, os.waitstatus_to_exitcode(status)
         return not pid_alive(job.pid), None
 
-    def _read_summary(self, job: JobRecord) -> dict[str, Any] | None:
-        if not job.summary_path:
+    @staticmethod
+    def _read_summary_path(path: str) -> dict[str, Any] | None:
+        if not path:
             return None
         try:
-            raw = json.loads(Path(job.summary_path).read_text(encoding="utf-8"))
+            raw = json.loads(Path(path).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
         return raw if isinstance(raw, dict) else None
+
+    def _read_summary(self, job: JobRecord) -> dict[str, Any] | None:
+        raw = self._read_summary_path(job.summary_path)
+        if raw is None:
+            return None
+        return raw
 
     def refresh(
         self,
@@ -866,7 +884,8 @@ class JobManager:
 
             if job.external and (job.host or job.queue_id):
                 summary = self._read_summary(job) or {}
-                pid = job.pid or summary.get("pid")
+                runner = self._read_summary_path(job.runner_summary_path) or summary
+                pid = job.pid or runner.get("pid")
                 if type(pid) is int and 0 < pid < 2**31:
                     if job.pid != pid:
                         job.pid = pid
@@ -875,9 +894,9 @@ class JobManager:
                     # workspace reserved until teardown has actually finished.
                     if pid_alive(pid):
                         continue
-                elif now - _parse_ts(job.started_at) <= external_grace_s:
+                elif not summary and now - _parse_ts(job.started_at) <= external_grace_s:
                     continue  # the terminal has not started the runner yet
-                code = summary.get("exit_code")
+                code = runner.get("exit_code")
                 job.exit_code = code if type(code) is int else None
                 job.status = status_for_exit(job.exit_code)
                 job.ended_at = _now()

@@ -388,12 +388,20 @@ def test_history_profile_resolution(tmp_path: Path, agent, default, override, mo
     assert "--persist-agent-history" not in build_argv(cfg, tmp_path, spec, paths, caps=old)
 
 
-def test_saved_provider_settings() -> None:
+def test_saved_provider_settings_and_caller_id(tmp_path: Path) -> None:
+    from project_sandbox_tui.capabilities import Capabilities
+
+    cfg = Config(project=Project(base_image="x"))
     spec = LaunchSpec("feat", "pi", providers=("openai",))
     doc = spec.to_dict()
     assert LaunchSpec.from_dict(doc) == spec
     del doc["providers"]
     assert not LaunchSpec.from_dict(doc).providers
+    argv = build_argv(cfg, tmp_path, spec, run_id="run-1")
+    assert "--caller-id=run-1" in argv and "--allow-openai" in argv
+    old = Capabilities(caller_id=False, provider_flags=())
+    argv = build_argv(cfg, tmp_path, spec, run_id="run-1", caps=old)
+    assert "--caller-id=run-1" not in argv and "--allow-openai" not in argv
 
 
 def test_preparing_and_legacy_session_records(repo: Path, tmp_path: Path) -> None:

@@ -231,6 +231,7 @@ def build_argv(
     feedback_dir: Path | None = None,
     *,
     caps: capabilities.Capabilities | None = None,
+    run_id: str = "",
 ) -> list[str]:
     """Return the full ``project-sandbox`` argv for ``spec``."""
     validate_launch_target(cfg, spec)
@@ -290,6 +291,8 @@ def build_argv(
         argv.append("--fast")
     if spec.agent == "claude" and spec.persist_history and caps.persist_history:
         argv.append("--persist-agent-history")
+    if run_id and caps.caller_id:
+        argv.append(f"--caller-id={run_id}")
 
     # network: corporate settings for every launch, then the level's flags (or,
     # without a security level, the [network] flags as before levels existed)
