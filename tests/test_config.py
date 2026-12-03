@@ -1102,6 +1102,7 @@ def test_invalid_provider_allow_list(catalogue_table: dict, message: str) -> Non
         ({"network": {"allow_destinations": ["db.example.org"]}}, "db.example.org"),
         ({"network": {"allow_destinations": ["db.example.org:65536"]}}, "65536"),
         ({"network": {"allow_destinations": ["[invalid]:9000"]}}, "invalid"),
+        ({"profiles": {"pi": {"persist_agent_history": "yes"}}}, "must be true or false"),
     ],
 )
 def test_invalid_launcher_05_settings(data, error: str) -> None:
@@ -1116,6 +1117,7 @@ def test_launcher_05_settings() -> None:
             "defaults": {"agent": "opencode", "providers": []},
             "actions": {"own": {"agent": "pi", "prompt": "x", "providers": ["openai"]}},
             "network": {"allow_destinations": ["db.example.org:1", "[2001:db8::1]:65535"]},
+            "sandbox": {"persist_agent_history": True},
         }
     )
     cfg.validate()
@@ -1123,3 +1125,4 @@ def test_launcher_05_settings() -> None:
     assert cfg.defaults.providers == []
     assert cfg.actions["own"].to_dict()["providers"] == ["openai"]
     assert cfg.network.allow_destinations == ["db.example.org:1", "[2001:db8::1]:65535"]
+    assert cfg.sandbox.persist_agent_history

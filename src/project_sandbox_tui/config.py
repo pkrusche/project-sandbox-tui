@@ -113,6 +113,7 @@ class AgentProfile:
     extra_args: list[str] = field(default_factory=list)
     gateway: bool = False  # launch through network.agent_proxy (pi, opencode, bash)
     providers: list[str] | None = None
+    persist_agent_history: bool | None = None
 
     def validate(self, where: str) -> None:
         _check_name(f"{where}.agent", self.agent)
@@ -191,6 +192,7 @@ class Sandbox:
     api_key_env: list[str] = field(default_factory=list)
     api_key_env_file: list[str] = field(default_factory=list)
     extra_args: list[str] = field(default_factory=list)
+    persist_agent_history: bool = False
 
 
 @dataclass
@@ -787,7 +789,7 @@ def _read_toml(path: Path) -> dict[str, Any]:
         raise ConfigError(f"{path}: {exc}") from exc
 
 
-OPTIONAL_SETTING_TYPES: dict[str, Any] = {"providers": []}
+OPTIONAL_SETTING_TYPES: dict[str, Any] = {"providers": [], "persist_agent_history": False}
 
 
 def _coerce(section: str, key: str, value: Any, default: Any) -> Any:
@@ -2044,6 +2046,7 @@ runtime = "auto"              # auto | apple-container | docker | podman | colim
 # memory = "16g"
 # cpus = 6
 # no_forward_credentials = false
+# persist_agent_history = false               # keep Claude transcripts and project memory
 # api_key_env = []
 # api_key_env_file = []
 # extra_args = []

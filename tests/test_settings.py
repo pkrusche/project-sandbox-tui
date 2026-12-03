@@ -430,11 +430,12 @@ def test_inline_workflow_clashing_with_trusted_file_is_not_written(repo: Path) -
 
 
 def test_edit_launcher_05_settings(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli(capsys, "config", "set", "--global", "profiles.review.agent", "claude")[0] == 0
     for key, value in (
         ("defaults.providers", '["anthropic"]'),
         ("profiles.review.providers", "[]"),
+        ("profiles.review.persist_agent_history", "false"),
         ("network.allow_destinations", '["db.example.org:5432"]'),
+        ("sandbox.persist_agent_history", "true"),
     ):
         assert cli(capsys, "config", "set", "--global", key, value)[0] == 0
         code, output, _ = cli(capsys, "config", "get", key)
