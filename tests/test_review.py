@@ -70,3 +70,40 @@ def test_corrupt_marks_are_kept_aside_not_overwritten(tmp_path: Path) -> None:
     [aside] = tmp_path.glob("review.json.corrupt-*")
     assert aside.read_text() == "{truncated"
     assert SeenFiles(path).seen() == {"1"}
+
+
+def test_review_shows_config_changes_as_plain_text(tmp_path: Path) -> None:
+    import asyncio
+
+    from textual.app import App
+    from textual.widgets import Static
+
+    from project_sandbox_tui.findings import ConfigChange, Findings
+    from project_sandbox_tui.screens.review import DiffReviewScreen
+    from project_sandbox_tui.vcs import FileChanges
+
+    async def scenario() -> None:
+        app = App[None]()
+        changes = FileChanges("base", "tip", [])
+        seen = SeenFiles(tmp_path / "seen.json")
+        findings = Findings(
+            config_changes=(
+                ConfigChange(
+                    "git", "[red]config", "restored", "[/]quarantine", ("core.hookspath",)
+                ),
+            )
+        )
+        async with app.run_test() as pilot:
+            with_changes = DiffReviewScreen(
+                "topic", changes, seen, lambda _: None, config_changes=findings.config_lines()
+            )
+            await app.push_screen(with_changes)
+            await pilot.pause()
+            widget = with_changes.query_one("#review-config-changes Static", Static)
+            text = str(widget.render())
+            assert "[red]config" in text and "[/]quarantine" in text and "core.hookspath" in text
+            app.pop_screen()
+            await app.push_screen(DiffReviewScreen("topic", changes, seen, lambda _: None))
+            assert not app.screen.query("#review-config-changes")
+
+    asyncio.run(scenario())

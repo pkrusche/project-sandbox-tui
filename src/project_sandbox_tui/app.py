@@ -1423,6 +1423,8 @@ class SandboxTUI(App[None]):
         except VcsError as exc:
             self.notify(f"could not diff {base} and {target}: {exc}", severity="error")
             return
+        job = self.jobs.jobs.get(bookmark)
+        config_changes = job.findings.config_lines() if job else []
         if review_task and not any(change.files for change in changes):
 
             async def approve(confirmed: bool | None) -> None:
@@ -1440,14 +1442,22 @@ class SandboxTUI(App[None]):
             self.push_screen(
                 ConfirmScreen(
                     f"Review {bookmark}",
-                    f"No changed files in {base[:12]} → {target[:12]}. Approve this step?",
+                    "\n".join(
+                        [
+                            *config_changes,
+                            f"No changed files in {base[:12]} → {target[:12]}. Approve this step?",
+                        ]
+                    ),
                     "approve",
                 ),
                 approve,
             )
             return
         if not commits:
-            self.notify(f"no commits to review from {base} to {target}")
+            if config_changes:
+                self.push_screen(MessageScreen("Sandbox config changes", "\n".join(config_changes)))
+            else:
+                self.notify(f"no commits to review from {base} to {target}")
             return
         seen = await asyncio.to_thread(
             SeenFiles.for_repo, self.repo, review_size=sum(len(change.files) for change in changes)
@@ -1479,6 +1489,7 @@ class SandboxTUI(App[None]):
                 summarize=self._summarize_commits,
                 assessment=self._commit_assessment,
                 position=self._review_positions.get(key),
+                config_changes=config_changes,
             ),
             closed,
         )
@@ -1568,7 +1579,9 @@ class SandboxTUI(App[None]):
         except VcsError as exc:
             self.notify(f"could not diff {base} and {target}: {exc}", severity="error")
             return
-        if not changes.files:
+        job = self.jobs.jobs.get(target)
+        config_changes = job.findings.config_lines() if job else []
+        if not changes.files and not config_changes:
             self.notify(f"no differences between {base} and {target}")
             return
         seen = await asyncio.to_thread(SeenFiles.for_repo, self.repo)
@@ -1590,7 +1603,14 @@ class SandboxTUI(App[None]):
             await self.refresh_data()
 
         self.push_screen(
-            DiffReviewScreen(title, changes, seen, view, position=self._review_positions.get(key)),
+            DiffReviewScreen(
+                title,
+                changes,
+                seen,
+                view,
+                position=self._review_positions.get(key),
+                config_changes=config_changes,
+            ),
             closed,
         )
 

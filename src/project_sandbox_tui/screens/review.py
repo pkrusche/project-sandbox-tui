@@ -9,8 +9,9 @@ from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
+from textual.containers import VerticalScroll
 from textual.screen import Screen
-from textual.widgets import DataTable, Static
+from textual.widgets import Collapsible, DataTable, Static
 
 from project_sandbox_tui.commit_summary import Assessment
 from project_sandbox_tui.review import SeenFiles
@@ -66,6 +67,7 @@ class DiffReviewScreen(Screen[ReviewPosition]):
     DEFAULT_CSS = """
     DiffReviewScreen #review-title { height: 1; background: $panel; padding: 0 1; }
     DiffReviewScreen DataTable { height: 1fr; }
+    DiffReviewScreen #review-config-changes { max-height: 12; }
     DiffReviewScreen #review-hint { height: auto; color: $text-disabled; padding: 0 1; }
     """
 
@@ -96,6 +98,7 @@ class DiffReviewScreen(Screen[ReviewPosition]):
         view: Callable[[Sequence[FileChange]], None],
         *,
         position: ReviewPosition | None = None,
+        config_changes: Sequence[str] = (),
     ) -> None:
         super().__init__()
         self.title_text = title
@@ -105,9 +108,16 @@ class DiffReviewScreen(Screen[ReviewPosition]):
         self.view = view
         self._prefix = PrefixKeys()
         self._initial_row = position.row if position else 0
+        self.config_changes = config_changes
 
     def compose(self) -> ComposeResult:
         yield Static("", id="review-title")
+        if self.config_changes:
+            with (
+                Collapsible(title="Sandbox config changes", collapsed=False),
+                VerticalScroll(id="review-config-changes"),
+            ):
+                yield Static(Text("\n".join(self.config_changes)), markup=False)
         table: DataTable[Text] = DataTable(cursor_type="row", zebra_stripes=False)
         yield table
         yield Static(KeyHints(self.HINTS), id="review-hint")
@@ -250,6 +260,7 @@ class CommitReviewScreen(DiffReviewScreen):
         summarize: Callable[[tuple[ReviewCommit, ...]], None],
         assessment: Callable[[tuple[str, ...], str], Assessment | str],
         position: ReviewPosition | None = None,
+        config_changes: Sequence[str] = (),
     ) -> None:
         self.commits = tuple(commits)
         self.commit_ids = tuple(commit.commit for commit in commits)
@@ -272,6 +283,7 @@ class CommitReviewScreen(DiffReviewScreen):
             seen,
             lambda files: view(self.current_commit, files),
             position=position,
+            config_changes=config_changes,
         )
 
     @property
