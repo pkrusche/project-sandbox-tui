@@ -211,10 +211,8 @@ def test_set_actions(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code, _, err = cli(capsys, "config", "set", "--global", "actions.review.agent", "codex")
     assert code == 2 and "needs a prompt" in err  # validated before writing
     code, _, err = cli(capsys, "config", "set", "--global", "actions.review.mode", "x")
-    assert (
-        code == 2
-        and "actions.<name>.<prompt|agent|model|effort|timeout|profile|persona|level>" in err
-    )
+    assert code == 2
+    assert "prompt|agent|model|effort|timeout|profile|persona|level|providers" in err
     prompt = "Review {bookmark}"
     assert cli(capsys, "config", "set", "--global", "actions.review.prompt", prompt)[0] == 0
     assert cli(capsys, "config", "set", "--global", "actions.review.timeout", "60")[0] == 0

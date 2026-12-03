@@ -40,6 +40,7 @@ from project_sandbox_tui.launchers import TERMINALS, fill_command
 AGENTS: tuple[str, ...] = ("claude", "codex", "opencode", "pi", "copilot", "bash")
 FAST_AGENTS: tuple[str, ...] = ("claude", "codex")
 GATEWAY_AGENTS: tuple[str, ...] = ("pi", "opencode", "bash")  # --agent-proxy
+FIREWALL_PROVIDERS = ("anthropic", "openai")
 EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
 RUNTIMES: tuple[str, ...] = ("auto", "apple-container", "docker", "podman", "colima", "chroot")
 GENERATED_BUILDS: tuple[str, ...] = ("", "python-uv", "rust-cargo", "node-npm")
@@ -71,6 +72,11 @@ def _check_name(key: str, value: str, what: str = "an agent name") -> None:
         raise ConfigError(f"{key}: {value!r} is not {what} (lowercase letters, digits and dashes)")
 
 
+def _check_providers(key: str, values: list[str] | None) -> None:
+    if values is not None and any(value not in FIREWALL_PROVIDERS for value in values):
+        raise ConfigError(f"{key} accepts only anthropic and openai")
+
+
 # ---------------------------------------------------------------- sections
 
 
@@ -82,6 +88,7 @@ class Defaults:
     timeout: int = 0  # seconds for unsupervised runs; 0 = no timeout
     fast: bool = False  # Codex and Claude; requires project-sandbox >= 0.3.1
     gateway: bool = False  # pi / opencode / bash through network.agent_proxy
+    providers: list[str] | None = None
 
 
 @dataclass
@@ -92,9 +99,11 @@ class AgentProfile:
     fast: bool = False
     extra_args: list[str] = field(default_factory=list)
     gateway: bool = False  # launch through network.agent_proxy (pi, opencode, bash)
+    providers: list[str] | None = None
 
     def validate(self, where: str) -> None:
         _check_name(f"{where}.agent", self.agent)
+        _check_providers(f"{where}.providers", self.providers)
         if self.effort and self.effort not in EFFORTS:
             raise ConfigError(f"{where}.effort must be empty or one of {', '.join(EFFORTS)}")
         if any(ch.isspace() for ch in self.model):
@@ -260,6 +269,7 @@ class Action:
     profile: str = ""  # [profiles.NAME]; excludes agent, model, effort and persona
     persona: str = ""  # [personas.NAME] or a built-in persona; excludes agent, model, effort
     level: int | None = None  # security level 1-5; None = the persona's, else the project's
+    providers: list[str] | None = None
 
     @property
     def has_own_settings(self) -> bool:
@@ -283,7 +293,7 @@ class Action:
                 if (v := getattr(self, k))
             }
         )
-        for key in ("timeout", "level"):
+        for key in ("timeout", "level", "providers"):
             if (value := getattr(self, key)) is not None:
                 out[key] = value
         return out
@@ -350,6 +360,7 @@ ACTION_KEYS: dict[str, Any] = {
     "profile": "",
     "persona": "",
     "level": 0,
+    "providers": [],
 }
 
 # [commands] every configuration starts with; config files can redefine them.
@@ -452,6 +463,7 @@ class Config:
     def validate(self) -> None:
         d, p, s = self.defaults, self.project, self.sandbox
         _check_name("defaults.agent", d.agent)
+        _check_providers("defaults.providers", d.providers)
         if d.effort and d.effort not in EFFORTS:
             raise ConfigError(f"defaults.effort must be empty or one of {', '.join(EFFORTS)}")
         if d.timeout < 0:
@@ -521,6 +533,9 @@ class Config:
                 raise ConfigError(f"[actions.{name}] needs a prompt")
             if action.agent:
                 _check_name(f"actions.{name}.agent", action.agent)
+            if action.providers is not None and not action.agent:
+                raise ConfigError(f"actions.{name}.providers needs the action's own agent")
+            _check_providers(f"actions.{name}.providers", action.providers)
             if action.effort and action.effort not in EFFORTS:
                 raise ConfigError(
                     f"actions.{name}.effort must be empty or one of {', '.join(EFFORTS)}"
@@ -751,8 +766,13 @@ def _read_toml(path: Path) -> dict[str, Any]:
         raise ConfigError(f"{path}: {exc}") from exc
 
 
+OPTIONAL_SETTING_TYPES: dict[str, Any] = {"providers": []}
+
+
 def _coerce(section: str, key: str, value: Any, default: Any) -> Any:
     where = f"{section}.{key}"
+    if default is None and key in OPTIONAL_SETTING_TYPES:
+        default = OPTIONAL_SETTING_TYPES[key]
     if isinstance(default, bool):
         if not isinstance(value, bool):
             raise ConfigError(f"{where} must be true or false")
@@ -1018,7 +1038,7 @@ def parse_workflow_file(
             raise ConfigError(f"[actions] {HUMAN_REVIEW} is reserved for human review steps")
         if not isinstance(table, dict):
             raise ConfigError(f"[actions.{name}] must be a table")
-        if table.keys() & {"profile", "agent", "model", "effort"}:
+        if table.keys() & {"profile", "agent", "model", "effort", "providers"}:
             raise ConfigError("workflow file actions select agents with persona only")
         for key in table.keys() - ACTION_KEYS.keys():
             warnings.append(f"{path}: [actions.{name}] has unknown key {key} (ignored)")
@@ -1715,6 +1735,7 @@ class ActionSettings:
     extra_args: list[str] = field(default_factory=list)
     profile: str = ""  # the named profile used, "" otherwise
     gateway: bool = False
+    providers: tuple[str, ...] = ()
 
     def label(self) -> str:
         parts = [
@@ -1846,6 +1867,7 @@ def resolve_action_settings(
             extra_args=list(profile.extra_args),
             profile=choice.profile,
             gateway=profile.gateway,  # kept as configured: launch checks reject misuse
+            providers=tuple(profile.providers or ()),
         )
     if choice.kind == "action":
         agent = action.agent or defaults.agent
@@ -1856,6 +1878,7 @@ def resolve_action_settings(
             fast=resolve_fast(cfg, last, agent),
             timeout=timeout,
             gateway=resolve_gateway(cfg, last, agent),
+            providers=tuple(action.providers or ()),
         )
     return ActionSettings(
         agent=defaults.agent,
@@ -1865,6 +1888,9 @@ def resolve_action_settings(
         timeout=timeout,
         extra_args=list(last.extra_args),
         gateway=defaults.gateway,
+        providers=tuple(cfg.defaults.providers or ())
+        if defaults.agent == cfg.defaults.agent
+        else (),
     )
 
 

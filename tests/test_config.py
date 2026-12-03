@@ -1089,3 +1089,32 @@ def test_provider_allow_list() -> None:
 def test_invalid_provider_allow_list(catalogue_table: dict, message: str) -> None:
     with pytest.raises(c.ConfigError, match=re.escape(message)):
         c.from_dict({"catalogue": catalogue_table}).validate()
+
+
+@pytest.mark.parametrize(
+    ("data", "error"),
+    [
+        ({"profiles": {"pi": {"providers": ["other"]}}}, "profiles.pi.providers"),
+        (
+            {"actions": {"check": {"prompt": "x", "persona": "checker", "providers": []}}},
+            "needs the action's own agent",
+        ),
+    ],
+)
+def test_invalid_launcher_05_settings(data, error: str) -> None:
+    with pytest.raises(c.ConfigError, match=error):
+        c.from_dict(data).validate()
+
+
+def test_launcher_05_settings() -> None:
+    cfg = c.from_dict(
+        {
+            "profiles": {"pi": {"agent": "pi", "providers": ["anthropic"]}},
+            "defaults": {"agent": "opencode", "providers": []},
+            "actions": {"own": {"agent": "pi", "prompt": "x", "providers": ["openai"]}},
+        }
+    )
+    cfg.validate()
+    assert cfg.profiles["pi"].providers == ["anthropic"]
+    assert cfg.defaults.providers == []
+    assert cfg.actions["own"].to_dict()["providers"] == ["openai"]

@@ -303,7 +303,10 @@ class Editor:
             if not isinstance(profiles[name], dict):
                 raise ConfigError(f"[profiles.{name}] must be a table")
             for key, value in dataclasses.asdict(profile).items():
-                profiles[name][key] = value
+                if value is None:
+                    profiles[name].pop(key, None)
+                else:
+                    profiles[name][key] = value
 
     def unset(self, key: Key) -> bool:
         """Remove ``key``; returns False if the file did not set it."""
