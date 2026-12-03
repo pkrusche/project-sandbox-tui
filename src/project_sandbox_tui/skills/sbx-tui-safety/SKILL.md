@@ -17,6 +17,10 @@ the owner. Keep corporate proxy, CA and egress backend settings in the global
 config. The sidecar policy is shared across projects on the runtime.
 See the [security levels and global-only settings](https://github.com/pkrusche/project-sandbox-tui/blob/main/docs/configuration.md#security-levels).
 
+With project-sandbox 0.5, firewall extra domains allow public addresses on
+TCP port 443. The GitHub allowance covers HTTPS endpoints. Pi, OpenCode and
+Bash have no implicit model-provider access through the firewall.
+
 | Scenario | Decision to make with the owner |
 | --- | --- |
 | Review a change | Does the reviewer need history or just source files? Use persona `reviewer` (level 4, VCS read-only) or `level = 5` for source-only access. Without security levels, use profile `extra_args = ["--vcs-access=read-only"]` or `--vcs-access=hidden` where supported. Both modes still allow source edits. Use a separate bookmark workspace if edits must stay out of the current checkout. |

@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Upgrade to project-sandbox 0.5
+
+- Upgrade the launcher to 0.5.0 or newer in the 0.5 series. Each sandbox
+  image needs one rebuild. Remove `--no-build` until the rebuild finishes.
+- Claude transcripts and project memory are temporary by default.
+- Security levels now refuse `--allow-anthropic`, `--allow-openai` and
+  `--allow-destination` in `extra_args`. The firewall admits extra
+  domains on TCP 443 at public addresses and limits the GitHub allowance to
+  HTTPS endpoints.
+
 ## [0.4.0] - 2026-11-24
 
 ### Added

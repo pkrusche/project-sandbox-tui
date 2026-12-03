@@ -20,7 +20,7 @@ sbx-setup-wizard [-R PATH]   # interactive host-agent interview to configure a p
 Subcommands accept `-R/--repository PATH` and `--config PATH`. Open repositories
 named `config`, `doctor` or `workflow` as `./config`, `./doctor` or `./workflow`.
 
-`doctor` checks jj (tested minimum 0.46), project-sandbox (minimum 0.4.1) and
+`doctor` checks jj (tested minimum 0.46), project-sandbox (minimum 0.5.0) and
 runtime health. Failed checks exit 1; warnings alone exit 0. It also warns about
 untrusted config and missing image sources, multiplexers or notifiers.
 
@@ -28,7 +28,7 @@ It asks the configured `sandbox.command` what it supports, from its `--help` and
 `doctor --json` output, and saves the result for the TUI's launch forms:
 
 ```text
-✓ launcher capabilities: from project-sandbox 0.4.1
+✓ launcher capabilities: from project-sandbox 0.5.0
 ✓ agent claude: host credentials
 ! agent pi: unavailable: no ~/.pi/agent on this host; use the agent gateway or --no-forward-credentials
 ✓ agent copilot: token login

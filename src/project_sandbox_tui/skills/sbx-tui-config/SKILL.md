@@ -43,6 +43,11 @@ sbx-tui config set --project defaults.timeout 1800
 sbx-tui config set --project network.extra_domains '["registry.example.org"]'
 ```
 
+In firewall mode, extra domains allow public addresses over TCP 443.
+`network.allow_github` permits GitHub HTTPS endpoints. Pi, OpenCode and Bash
+have no implicit model provider in the firewall. Gateway profiles use their
+configured gateway endpoint.
+
 ## Choose one image source
 
 Set exactly one nonempty `project.base_image`, `project.dockerfile`, or

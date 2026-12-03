@@ -229,7 +229,7 @@ extra_args = ["--memory=16g"]
 Agent and runtime names are checked for form when the configuration loads
 (lowercase letters, digits and dashes), not against a fixed list. Which agents,
 `--vcs-access` modes and runtimes are supported comes from the configured
-`sandbox.command`: its `--help` and `doctor --json` output (project-sandbox 0.4.1
+`sandbox.command`: its `--help` and `doctor --json` output (project-sandbox 0.5.0
 supports the `copilot` agent and the `colima` and `chroot` runtimes). `sbx-tui doctor`
 reports unsupported settings. A launch is refused before the launcher runs when
 discovered capabilities show that its agent, `--vcs-access` mode or `--runtime`
@@ -387,6 +387,13 @@ image adds none. With `network.internet_proxy` set, level 2 adds no
 policy decides which hosts are reachable. Levels 4 and 5 restrict repository
 metadata; source files stay writable.
 
+The launcher admits `network.extra_domains` on TCP port 443 and drops
+resolutions to private addresses. `network.allow_github` grants HTTPS access
+to GitHub endpoints. Git over SSH and GitHub's published IP ranges stay
+outside that allowance. In firewall mode the launcher admits the built-in
+provider for Claude, Codex and Copilot. Pi, OpenCode and Bash have no
+implicit model provider. A gateway launch reaches the gateway endpoint.
+
 ```toml
 # .project-sandbox-tui.toml
 [security]
@@ -425,7 +432,8 @@ Tasks queued before a project opted in run at its default level when they start.
 When a security level is active, it is the only source of network and VCS flags:
 
 - `--no-firewall`, `--egress`, `--extra-domain`, `--allow-github`,
-  `--vcs-access`, `--pi-ollama`, `--internet-proxy`,
+  `--allow-anthropic`, `--allow-openai`, `--allow-destination`, `--vcs-access`,
+  `--pi-ollama`, `--internet-proxy`,
   `--no-internet-proxy-preflight`, `--ca-cert`, `--build-proxy`,
   `--build-no-proxy` and `--build-ca-cert` in `sandbox.extra_args`, profile
   `extra_args` or custom CLI args refuse the launch, naming the setting.
