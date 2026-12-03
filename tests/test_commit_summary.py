@@ -326,3 +326,14 @@ def test_missing_sidecar_support_is_reported(repo: Path) -> None:
         summary.resolve_launch(cfg, repo)
     cfg.security.egress = "firewall"
     assert summary.resolve_launch(cfg, repo)[1].level == 3
+
+
+def test_commit_review_provider_and_history_isolation(tmp_path: Path) -> None:
+    cfg = Config()
+    cfg.commit_review.profile = "review"
+    cfg.security.egress = "firewall"
+    cfg.network.allow_destinations = ["example.org:8080"]
+    cfg.profiles["review"] = AgentProfile(agent="opencode", providers=["openai"])
+    argv = summary_argv(cfg, tmp_path)
+    assert "--allow-openai" in argv and "--egress=firewall" in argv
+    assert not any(arg.startswith("--allow-destination") for arg in argv)

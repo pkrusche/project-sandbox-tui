@@ -131,6 +131,7 @@ def resolve_launch(cfg: Config, repo: Path) -> tuple[Config, LaunchSpec]:
                 str(cfg.resolve_path(path, repo)) for path in cfg.network.build_ca_certs
             ],
             extra_domains=[],
+            allow_destinations=[],
             allow_github=False,
             no_firewall=False,
         ),
@@ -152,6 +153,7 @@ def resolve_launch(cfg: Config, repo: Path) -> tuple[Config, LaunchSpec]:
         effort=profile.effort,
         fast=profile.fast,
         gateway=profile.gateway,
+        providers=tuple(profile.providers or ()),
         profile="" if persona else name,
         persona=catalogue.COMMIT_REVIEWER if persona else "",
         provider=(cfg.commit_review.provider or "codex") if persona else "",
