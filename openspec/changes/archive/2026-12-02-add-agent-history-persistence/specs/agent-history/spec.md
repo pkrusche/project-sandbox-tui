@@ -1,5 +1,10 @@
 # Spec Delta
 
+## Purpose
+
+Lets a project or profile keep Claude transcripts and project memory across
+sandbox sessions and shows when a launch will keep that history.
+
 ## ADDED Requirements
 
 ### Requirement: History setting
