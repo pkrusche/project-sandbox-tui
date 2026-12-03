@@ -219,11 +219,15 @@ class Row:
                 last_run = _ts(job.ended_at) or _ts(job.started_at)
                 if last_run:
                     status += f" · {human_age(time.time() - last_run)} ago"
+                if job.findings.note:
+                    status += " · ⚠ findings"
         if sess is not None and (job is None or not job.running):
             glyph, colour = GLYPHS["external"]
             status = "busy (other)"
             if sess.phase and sess.phase != "running":
                 status += f" · {sess.phase}"
+            if job is not None and job.findings.note:
+                status += " · ⚠ findings"
         if tag := self.task_tag():
             status = f"{status} · {tag}" if status else tag
         if self.queued or self.queue_paused:

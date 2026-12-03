@@ -80,6 +80,7 @@ def test_history_search_empty_results_and_cancel(tmp_path: Path) -> None:
 
 def test_bookmark_status_marks_findings_and_preparation() -> None:
     from project_sandbox_tui.app import Row
+    from project_sandbox_tui.findings import Findings
     from project_sandbox_tui.jobs import JobRecord
     from project_sandbox_tui.sandbox import LaunchSpec
     from project_sandbox_tui.vcs import Branch
@@ -88,3 +89,10 @@ def test_bookmark_status_marks_findings_and_preparation() -> None:
     job = JobRecord("topic", LaunchSpec("topic", "claude"), 1, "", phase="preparing")
     row = Row(branch, job, None)
     assert "preparing" in row.status()[2]
+    job.status = "completed"
+    job.findings = Findings(capture_status="captured")
+    assert "findings" not in row.status()[2]
+    job.findings = Findings(capture_status="unknown")
+    assert "findings" in row.status()[2]
+    row.job = None
+    assert "findings" not in row.status()[2]
