@@ -1821,6 +1821,7 @@ def test_cancel_selected_runs(
     signals: list[tuple[int, int]] = []
     monkeypatch.setattr("project_sandbox_tui.jobs.pid_alive", lambda pid: True)
     monkeypatch.setattr("os.killpg", lambda pid, sig: signals.append((pid, sig)))
+    monkeypatch.setattr("os.kill", lambda pid, sig: signals.append((pid, sig)))
 
     async def scenario(app: SandboxTUI, pilot: Any) -> None:
         names = [r.branch.name for r in app.visible_rows() if not r.branch.working_copy]

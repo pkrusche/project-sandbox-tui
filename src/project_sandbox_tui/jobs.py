@@ -1215,7 +1215,10 @@ class JobManager:
             return f"{branch}: {reason}; x {more} more time{'s' * (more > 1)} forgets the record"
         sig = self.STOP_SIGNALS[stage]
         try:
-            os.killpg(job.pid, sig)
+            # SIGINT reaches the launcher alone: a wrapper such as `uv run` forwards
+            # it, so a group signal would arrive twice and abort the launcher's
+            # capture. Later stages signal the whole group.
+            (os.kill if sig == signal.SIGINT else os.killpg)(job.pid, sig)
         except (ProcessLookupError, PermissionError) as exc:
             reason = (
                 "process already gone"

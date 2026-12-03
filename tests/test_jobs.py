@@ -416,6 +416,7 @@ def test_stop_uses_observed_runtime_and_handles_missing_cli(
         "sid", "sandbox-container", "", "", "claude", "running", 12345, _now(), "podman"
     )
     monkeypatch.setattr("project_sandbox_tui.jobs.os.killpg", lambda *args: None)
+    monkeypatch.setattr("project_sandbox_tui.jobs.os.kill", lambda *args: None)
     monkeypatch.setattr("project_sandbox_tui.jobs.pid_alive", lambda pid: True)
     # Observe the actual runtime, then adopt without a session mapping at stop time.
     jobs.refresh({"topic": session})
@@ -511,6 +512,7 @@ def test_cancel_escalation_belongs_to_one_run(
 ) -> None:
     signals: list[tuple[int, int]] = []
     monkeypatch.setattr(os, "killpg", lambda pid, sig: signals.append((pid, sig)))
+    monkeypatch.setattr(os, "kill", lambda pid, sig: signals.append((pid, sig)))
     first = JobManager(tmp_path, Config())
     second = JobManager(tmp_path, Config())
     first.save(JobRecord("topic", bg("topic", "old"), 12345, "2026-01-01T00:00:00Z"))
@@ -523,6 +525,26 @@ def test_cancel_escalation_belongs_to_one_run(
     second.clear("topic", force=True)
     first.load()
     assert not first.cancel_started("topic")
+
+
+def test_first_cancel_signals_only_the_launcher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A wrapper such as `uv run` forwards SIGINT to the launcher; a group SIGINT
+    # would arrive twice and abort the launcher's workspace capture.
+    calls: list[tuple[str, int, int]] = []
+    monkeypatch.setattr(os, "kill", lambda pid, sig: calls.append(("kill", pid, sig)))
+    monkeypatch.setattr(os, "killpg", lambda pid, sig: calls.append(("killpg", pid, sig)))
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    jobs = JobManager(tmp_path, Config())
+    jobs.save(JobRecord("topic", bg("topic", "go"), 12345, "2026-01-01T00:00:00Z"))
+    for _ in range(3):
+        jobs.cancel("topic", {})
+    assert calls == [
+        ("kill", 12345, signal.SIGINT),
+        ("killpg", 12345, signal.SIGTERM),
+        ("killpg", 12345, signal.SIGKILL),
+    ]
 
 
 def test_failed_final_save_keeps_the_return_code(
@@ -907,6 +929,7 @@ def test_failed_signals_allow_forgetting_background_job(
         raise error
 
     monkeypatch.setattr(os, "killpg", fail)
+    monkeypatch.setattr(os, "kill", fail)
     monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
     for _ in range(2):
         assert "press x again" in jobs.cancel("topic", {})
@@ -1101,6 +1124,7 @@ def test_hard_cancel_requests_launcher_stop_before_runtime(
     runtime = Mock(side_effect=FileNotFoundError("fake runtime"))
     monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
     monkeypatch.setattr(os, "killpg", signal_group)
+    monkeypatch.setattr(os, "kill", Mock())
     monkeypatch.setattr(jobs, "_stop_session", stop)
     monkeypatch.setattr(subprocess, "Popen", runtime)
     assert "SIGINT" in jobs.cancel("topic", {})
