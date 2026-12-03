@@ -771,7 +771,7 @@ class TaskQueue:
             keys = [*keys, *workflow.result_state_keys]
         missing = [key for key in keys if key not in report_state]
         if not job.reported_success or missing:
-            detail = f"{job.status}; {job.feedback_detail()}"
+            detail = job.findings.uncaptured or f"{job.status}; {job.feedback_detail()}"
             if job.reported_success:
                 detail = "missing report state: " + ", ".join(missing)
             self._stop_workflow(queue, task, detail)

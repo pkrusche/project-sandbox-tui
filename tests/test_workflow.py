@@ -916,3 +916,30 @@ def test_empty_workflow_review_requires_confirmation_for_current_tip(
         await wait_until(pilot, lambda: any(t.host_task for t in queue.get(branch).history))
 
     run_app(repo, cfg, scenario)
+
+
+@pytest.mark.parametrize("capture", ["failed", "unknown"])
+def test_workflow_uses_launcher_capture_status(
+    repo: Path, fake_cfg: Callable[..., Config], capture: str
+) -> None:
+    cfg = fake_cfg()
+    jobs = JobManager(repo, cfg)
+    queue = TaskQueue(jobs.state_dir)
+    branch = "feature/x"
+    plan = LaunchSpec(
+        branch, "codex", mode="background", prompt_text=f"report:success capture:{capture}"
+    )
+    check = LaunchSpec(branch, "codex", mode="background", prompt_text="report:success")
+    workflow = WorkflowRun("spec", "plan", [("check", check)], [], [])
+    queue.add(plan, workflow=workflow)
+    (started,) = queue.dispatch(jobs, lambda: {}, lambda _: None)
+    finish(jobs, branch)
+    next_runs = queue.dispatch(jobs, lambda: {}, lambda _: None)
+    current = queue.get(branch)
+    if capture == "failed":
+        assert not next_runs and current.paused
+        assert "work not captured, workspace kept at" in current.error
+        assert started.findings.workspace_path in current.error
+    else:
+        assert len(next_runs) == 1 and not current.paused
+        assert "capture could not be verified" in started.findings.note
