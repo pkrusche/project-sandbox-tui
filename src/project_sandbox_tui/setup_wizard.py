@@ -86,6 +86,8 @@ need package sources), a catalogue.default_provider from the available provider
 rows, and a persona for each action. Keep network and VCS flags out of extra_args:
 levels own them. Corporate proxy and CA settings belong in the global config.
 Suggest named agent profiles only for setups the provider rows do not cover.
+For each direct Pi or OpenCode profile, ask which provider it needs. Write the
+profile's providers list with anthropic, openai, both, or [] for no provider.
 Ask how I plan, implement, test and review changes, then suggest actions and
 workflow steps grounded in the project's own commands.
 

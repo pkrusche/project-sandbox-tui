@@ -49,6 +49,8 @@ def test_setup_dialog(home: Path) -> None:
         assert result.sources["copilot"] == "token login"
         assert "--vcs-access=read-only" in result.summary
         assert result.summary in result.prompt(["claude"])
+        assert "Firewall providers for direct Pi and OpenCode profiles" in result.summary
+        assert "Write the\nprofile's providers list" in result.prompt(["claude"])
 
         app = wizard.SetupDialog(["copilot"], PROBED, home=home)
         async with app.run_test() as pilot:

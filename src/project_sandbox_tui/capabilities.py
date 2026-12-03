@@ -751,6 +751,9 @@ def setup_summary(
         runtimes = "status unknown; choices: " + ", ".join(caps.runtimes)
     lines = [
         f"Profile agents and how they can run: {agents or 'none'}.",
+        "Firewall providers for direct Pi and OpenCode profiles (providers setting): "
+        + (", ".join(caps.provider_flags) or "none supported by this launcher")
+        + ".",
         "Launcher VCS access modes (managed by security levels): "
         + (", ".join(f"--vcs-access={m}" for m in caps.vcs_modes) or "none")
         + ".",
