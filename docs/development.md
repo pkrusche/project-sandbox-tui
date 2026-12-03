@@ -48,11 +48,11 @@ The opt-in suite runs credential-free Bash sessions through a real container
 runtime and verifies job lifecycle, workspace skills, isolated commit summaries
 and gateway egress. The gateway case also needs a configured egress sidecar.
 
-Install `project-sandbox` ≥ 0.4.1 and jj ≥ 0.46, then start Docker, Podman or
+Install `project-sandbox` ≥ 0.5.0 and jj ≥ 0.46, then start Docker, Podman or
 Apple Containers before running:
 
 ```sh
-uv tool install project-sandbox==0.4.1  # version used by the manual CI smoke job
+uv tool install project-sandbox==0.5.0  # version used by the manual CI smoke job
 scripts/test.sh -n 0 -v -s tests/test_container_smoke.py \
   --container-smoke --container-runtime docker
 ```
@@ -68,7 +68,7 @@ suite retains logs there and cleans up its containers and uniquely tagged image.
 In GitHub Actions, manually run **CI** with **container_smoke** enabled to run
 the Docker smoke on Python 3.12. This does not add container builds to normal
 pushes or pull requests. See the upstream
-[bash-agent workflow](https://github.com/pkrusche/project-sandbox/blob/v0.4.1/scripts/e2e-jj-workflow.sh)
+[bash-agent workflow](https://github.com/pkrusche/project-sandbox/blob/v0.5.0/scripts/e2e-jj-workflow.sh)
 for the underlying sandbox behavior.
 
 ## Dependency updates
