@@ -285,7 +285,9 @@ def test_firewall_backend_for_commit_review(tmp_path: Path) -> None:
     assert "--egress=firewall" in argv and not any("extra-domain" in arg for arg in argv)
 
 
-@pytest.mark.parametrize("argument", ["--allow-github", "--extra-domain=x.org", "--pi-ollama"])
+@pytest.mark.parametrize(
+    "argument", ["--allow-github", "--extra-domain=x.org", "--pi-ollama", "--allow-openai"]
+)
 def test_profile_with_a_widening_argument(tmp_path: Path, argument: str) -> None:
     cfg = Config()
     cfg.commit_review.profile = "review"

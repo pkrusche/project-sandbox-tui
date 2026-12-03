@@ -206,6 +206,8 @@ def test_project_default_applies_to_specs_without_a_level(tmp_path: Path) -> Non
         (["--vcs-access=hidden", "--egress", "sidecar"], ["--vcs-access", "--egress"]),
         (["--ca-cert=x", "--build-ca-cert=y"], ["--ca-cert", "--build-ca-cert"]),
         (["--pi-ollama"], ["--pi-ollama"]),
+        (["--allow-anth"], ["--allow-anthropic"]),
+        (["--allow-dest=db.example.org:5432"], ["--allow-destination"]),
         (["--agent-proxy-key-env=X", "--sandbox-firewall"], []),
     ],
 )
@@ -228,6 +230,18 @@ def test_security_problems_name_the_setting() -> None:
     custom = LaunchSpec("feat", "claude", extra_args=["--allow-github"])
     assert "custom CLI args" in security.security_problems(cfg, custom)[1]
     assert security.security_problems(c.Config(), spec) == []  # no level: earlier behaviour
+
+
+def test_new_firewall_flags_are_refused_with_a_level() -> None:
+    cfg = cfg_with(
+        security={"level": 2},
+        sandbox={"extra_args": ["--allow-destination=db.example.org:5432"]},
+        profiles={"pi": {"agent": "pi", "extra_args": ["--allow-anthropic"]}},
+    )
+    spec = LaunchSpec("feat", "pi", profile="pi", extra_args=cfg.profiles["pi"].extra_args)
+    shared, profile = security.security_problems(cfg, spec)
+    assert shared.startswith("sandbox.extra_args contains --allow-destination")
+    assert profile.startswith("profiles.pi.extra_args contains --allow-anthropic")
 
 
 # ---------------------------------------------------------------- launch checks
