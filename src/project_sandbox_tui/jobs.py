@@ -1080,17 +1080,7 @@ class JobManager:
     STOP_DEBOUNCE_S = 1.0
 
     def cancel(self, branch: str, sessions: dict[str, SessionRecord]) -> str:
-        """Escalating cancel, one step per call: SIGINT → SIGTERM → SIGKILL and forget.
-
-        SIGINT first lets project-sandbox run its ``finally`` teardown (commit
-        work onto the branch, close the session record). The SIGKILL step also
-        stops the container, since project-sandbox cannot clean up after it,
-        and forgets the record. Finished records are forgotten at once; running
-        records that cannot be signalled (interactive sessions, invalid PIDs)
-        on the third call, without signalling anything. Calls within
-        ``STOP_DEBOUNCE_S`` of the previous one are ignored so a double key
-        press does not skip a step.
-        """
+        """Escalate owned runs, request sandbox stops and clear finished records."""
         with self._locked():
             self.load()
             return self._cancel(branch, sessions)
@@ -1148,6 +1138,27 @@ class JobManager:
             return "unresolved"
         return {0: "stopped", 3: "stopping"}.get(result.returncode, "unresolved")
 
+    def _runtime_stop(self, container: str, runtime: str) -> str:
+        """Ask the runtime CLI to stop a container; describe the outcome, or "" without one."""
+        if not container:
+            return ""
+        runtime = runtime or self.cfg.sandbox.runtime
+        cli = runtime_cli(runtime)
+        if not cli:
+            return f"check container {container} in {runtime}"
+        try:
+            proc = subprocess.Popen(
+                [cli, "stop", container],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            reap_later(proc)
+        except OSError as exc:
+            return f"container stop failed: {exc}"
+        return f"requested container stop for {container}"
+
     def _cancel(self, branch: str, sessions: dict[str, SessionRecord]) -> str:
         job = self.jobs.get(branch)
         if job is None:
@@ -1162,6 +1173,8 @@ class JobManager:
         stage = min(self._stop_stage.get(branch, 0), len(self.STOP_SIGNALS) - 1)
         self._stop_stage[branch] = stage + 1
         self._stop_last[branch] = now
+        rec = self._session_for(job, sessions)
+        session_id = job.session_id or (rec.session_id if rec else "")
         if job.mode != "background" or job.pid <= 0:
             if stage == len(self.STOP_SIGNALS) - 1:
                 self._forget(branch)
@@ -1182,44 +1195,31 @@ class JobManager:
                 if isinstance(exc, ProcessLookupError)
                 else f"not permitted to signal pid {job.pid}"
             )
-            if stage == len(self.STOP_SIGNALS) - 1:
-                self._forget(branch)
-                return f"{branch}: {reason}; record forgotten"
-            return f"{branch}: {reason}; press x again to escalate"
-        name = signal.Signals(sig).name
+            if sig != signal.SIGKILL:
+                return f"{branch}: {reason}; press x again to escalate"
+            sent = reason
+        else:
+            sent = f"sent {signal.Signals(sig).name}"
         if sig != signal.SIGKILL:
             job.stop_requested = True
             self.save(job)
             more = "harder" if stage + 2 < len(self.STOP_SIGNALS) else "with SIGKILL and forget it"
-            return f"{branch}: sent {name} (press x again to cancel {more})"
-        container = job.container_name or (
-            sessions[branch].container_name if branch in sessions else ""
-        )
-        runtime = job.runtime or (sessions[branch].runtime if branch in sessions else "")
+            return f"{branch}: {sent} (press x again to cancel {more})"
+        container = job.container_name or (rec.container_name if rec else "")
+        runtime = job.runtime or (rec.runtime if rec else "")
+        result = self._stop_session(session_id) if not job.host else ""
         self._forget(branch)
-        cli = runtime_cli(runtime or self.cfg.sandbox.runtime)
-        if container and cli:
-            try:
-                proc = subprocess.Popen(
-                    [cli, "stop", container],
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    start_new_session=True,
-                )
-                reap_later(proc)
-            except OSError as exc:
-                return f"{branch}: sent SIGKILL, record forgotten; container stop failed: {exc}"
-            return (
-                f"{branch}: sent SIGKILL, record forgotten, "
-                f"requested container stop for {container}"
-            )
-        if container:
-            return (
-                f"{branch}: sent SIGKILL, record forgotten; check container {container} "
-                f"in {runtime or self.cfg.sandbox.runtime}"
-            )
-        return f"{branch}: sent SIGKILL, record forgotten (no container to stop)"
+        message = f"{branch}: {sent}, record forgotten"
+        if result == "stopped":
+            return f"{message}; session stop confirmed"
+        if result == "stopping":
+            return f"{message}; session is still stopping"
+        stopped = self._runtime_stop(container, runtime)
+        if stopped:
+            return f"{message}; {stopped}"
+        if result == "unresolved":
+            return f"{message}; session stop unresolved and container name is unknown"
+        return f"{message} (no container to stop)"
 
 
 def _parse_ts(value: str) -> float:

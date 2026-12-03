@@ -1048,6 +1048,42 @@ def test_preparing_external_session_reserves_bookmark(repo: Path) -> None:
     assert "outside" in (JobManager(repo, Config()).busy_reason("topic", sessions) or "")
 
 
+@pytest.mark.parametrize("outcome", ["stopped", "unresolved"])
+def test_hard_cancel_requests_launcher_stop_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    from unittest.mock import Mock
+
+    jobs = JobManager(tmp_path, Config())
+    jobs.save(
+        JobRecord(
+            "topic",
+            bg("topic", "go"),
+            12345,
+            "",
+            session_id="abc",
+            container_name="isolated",
+            runtime="docker",
+        )
+    )
+    signal_group = Mock()
+    stop = Mock(return_value=outcome)
+    runtime = Mock(side_effect=FileNotFoundError("fake runtime"))
+    monkeypatch.setattr(JobManager, "STOP_DEBOUNCE_S", 0)
+    monkeypatch.setattr(os, "killpg", signal_group)
+    monkeypatch.setattr(jobs, "_stop_session", stop)
+    monkeypatch.setattr(subprocess, "Popen", runtime)
+    assert "SIGINT" in jobs.cancel("topic", {})
+    assert "SIGTERM" in jobs.cancel("topic", {})
+    assert "SIGKILL" in jobs.cancel("topic", {})
+    assert signal_group.call_args.args == (12345, signal.SIGKILL)
+    stop.assert_called_once_with("abc")
+    if outcome == "stopped":
+        runtime.assert_not_called()
+    else:
+        assert runtime.call_args.args[0] == ["docker", "stop", "isolated"]
+
+
 def test_unknown_session_id_and_timed_out_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
