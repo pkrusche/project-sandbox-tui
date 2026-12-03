@@ -20,7 +20,7 @@ import signal
 import subprocess
 import time
 import uuid
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,6 +36,7 @@ from project_sandbox_tui.sandbox import (
     build_argv,
     pid_alive,
     runtime_cli,
+    safe_session_text,
     validate_launch_target,
 )
 
@@ -112,6 +113,7 @@ class JobRecord:
     host: bool = False
     queue_id: str = ""  # durable identity of a dispatched unsupervised task
     base_commit: str = ""  # pinned immediately before a queued launch
+    phase: str = ""
     runner_summary_path: str = ""
 
     run_id: str = ""
@@ -204,6 +206,7 @@ class JobRecord:
             "host": self.host,
             "queue_id": self.queue_id,
             "base_commit": self.base_commit,
+            "phase": self.phase,
             "runner_summary_path": self.runner_summary_path,
             "run_id": self.run_id,
             "feedback_path": self.feedback_path,
@@ -244,6 +247,7 @@ class JobRecord:
             host=bool(raw.get("host")),
             queue_id=str(raw.get("queue_id") or ""),
             base_commit=str(raw.get("base_commit") or ""),
+            phase=safe_session_text(raw.get("phase")),
             runner_summary_path=str(raw.get("runner_summary_path") or ""),
             run_id=str(raw.get("run_id") or ""),
             feedback_path=str(raw.get("feedback_path") or ""),
@@ -845,10 +849,25 @@ class JobManager:
             return None
         return raw
 
+    @staticmethod
+    def _session_for(
+        job: JobRecord,
+        sessions: dict[str, SessionRecord],
+        by_caller: dict[str, SessionRecord] | None = None,
+    ) -> SessionRecord | None:
+        if job.host:
+            return None
+        if job.run_id and by_caller and (record := by_caller.get(job.run_id)):
+            return record
+        record = sessions.get(job.branch)
+        return record if record and record.caller_id in ("", job.run_id) else None
+
     def refresh(
         self,
         sessions: dict[str, SessionRecord],
         external_grace_s: float = 600.0,
+        *,
+        records: Sequence[SessionRecord] = (),
     ) -> list[JobRecord]:
         """Update running jobs; return those that just reached a terminal state."""
         with self._locked():
@@ -860,31 +879,53 @@ class JobManager:
                     job is None or job.pid != proc.pid or not job.running
                 ):
                     self._procs.pop(branch, None)
-            return self._refresh(sessions, external_grace_s)
+            return self._refresh(sessions, external_grace_s, records)
 
     def _refresh(
-        self, sessions: dict[str, SessionRecord], external_grace_s: float
+        self,
+        sessions: dict[str, SessionRecord],
+        external_grace_s: float,
+        records: Sequence[SessionRecord] = (),
     ) -> list[JobRecord]:
         finished: list[JobRecord] = []
         now = time.time()
+        by_caller: dict[str, SessionRecord] = {}
+        for record in (*records, *sessions.values()):
+            caller = record.caller_id
+            if (
+                caller
+                and record.running
+                and (
+                    caller not in by_caller
+                    or _parse_ts(record.started_at) >= _parse_ts(by_caller[caller].started_at)
+                )
+            ):
+                by_caller[caller] = record
         for job in list(self.jobs.values()):
             if not job.running:
                 if not job.notified:
                     finished.append(job)  # finished while the TUI was closed
                 continue
             self._collect_feedback(job)
-            rec = sessions.get(job.branch) if not job.host else None
+            rec = self._session_for(job, sessions, by_caller)
             if rec is not None:
-                ids = (job.session_id, job.container_name, job.runtime)
-                job.session_id = job.session_id or rec.session_id
-                job.container_name = job.container_name or rec.container_name
-                job.runtime = job.runtime or rec.runtime
-                if (job.session_id, job.container_name, job.runtime) != ids:
+                ids = (job.session_id, job.container_name, job.runtime, job.phase)
+                if not job.session_id or (rec.caller_id and job.session_id != rec.session_id):
+                    job.session_id = rec.session_id
+                    job.container_name = rec.container_name
+                    job.runtime = rec.runtime
+                elif job.session_id == rec.session_id:
+                    job.container_name = rec.container_name or job.container_name
+                    job.runtime = rec.runtime or job.runtime
+                job.phase = rec.phase
+                if (job.session_id, job.container_name, job.runtime, job.phase) != ids:
                     self.save(job)
 
             if job.external and (job.host or job.queue_id):
                 summary = self._read_summary(job) or {}
                 runner = self._read_summary_path(job.runner_summary_path) or summary
+                if rec is not None:
+                    continue
                 pid = job.pid or runner.get("pid")
                 if type(pid) is int and 0 < pid < 2**31:
                     if job.pid != pid:

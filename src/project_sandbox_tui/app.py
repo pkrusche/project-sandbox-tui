@@ -727,7 +727,7 @@ class SandboxTUI(App[None]):
         # with it every refresh after a restart): report it and keep going.
         try:
             # In a thread: another instance's cleanup or undo may hold the jobs lock.
-            for job in await asyncio.to_thread(self.jobs.refresh, self.sessions):
+            for job in await asyncio.to_thread(self.jobs.refresh, self.sessions, records=records):
                 self._announce(job)
         except OSError as exc:
             self._state_problem("jobs", f"could not update the run records: {exc}")

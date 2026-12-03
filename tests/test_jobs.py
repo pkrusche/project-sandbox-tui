@@ -933,3 +933,61 @@ def test_failed_reservation_removes_feedback_directory(
         else:
             jobs.record_external(spec, ["example"])
     assert not list((jobs.state_dir / "runs").iterdir())
+
+
+def test_correlation_prefers_newest_caller_and_rejects_stale_summary(repo: Path) -> None:
+    jobs = JobManager(repo, Config())
+    summary = jobs.new_run_paths("topic").summary
+    job = JobRecord(
+        "topic",
+        LaunchSpec("topic", "claude"),
+        0,
+        "2026-01-01T00:00:00Z",
+        run_id="mine",
+        external=True,
+        summary_path=str(summary),
+    )
+    jobs.save(job)
+    summary.parent.mkdir(parents=True)
+    earlier = SessionRecord(
+        "earlier",
+        "",
+        str(repo),
+        "",
+        "claude",
+        "running",
+        os.getpid(),
+        "2026-01-01T00:00:00Z",
+        caller_id="mine",
+        phase="preparing",
+        bookmark="topic",
+    )
+    latest = SessionRecord(
+        "latest",
+        "",
+        str(repo),
+        "",
+        "claude",
+        "running",
+        os.getpid(),
+        "2026-01-01T00:00:01Z",
+        caller_id="mine",
+        phase="preparing",
+        bookmark="topic",
+    )
+    foreign = SessionRecord(
+        "foreign",
+        "",
+        str(repo),
+        "",
+        "claude",
+        "running",
+        os.getpid(),
+        "2026-01-01T00:00:02Z",
+        caller_id="theirs",
+        phase="preparing",
+        bookmark="topic",
+    )
+    assert jobs.refresh({"topic": foreign}, records=[latest, earlier, foreign]) == []
+    stored = jobs.jobs["topic"]
+    assert (stored.session_id, stored.phase, stored.session_seen) == ("latest", "preparing", True)

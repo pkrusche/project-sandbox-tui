@@ -3036,7 +3036,7 @@ def test_unwritable_run_records_do_not_crash_the_app(
     notices: list[str] = []
 
     async def scenario(app: SandboxTUI, pilot: Any) -> None:
-        def broken(*_args: Any) -> Any:
+        def broken(*_args: Any, **_kwargs: Any) -> Any:
             raise OSError("No space left on device")
 
         monkeypatch.setattr(app, "notify", lambda message, **_kw: notices.append(message))
