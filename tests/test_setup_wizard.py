@@ -149,8 +149,11 @@ def test_summary_lists_providers_levels_and_personas(home: Path) -> None:
     assert "claude-code (Claude Code: available, host credentials)" in text
     assert "gateway-openai (Gateway/OpenAI: unavailable, no agent gateway is configured" in text
     assert "copilot-openai (Copilot/OpenAI: available, token login)" in text
-    assert "1 (no firewall), 2 (firewall + package sources), 3 (agent API only)" in text
-    assert "reviewer (high / high / level 4)" in text and "commit-reviewer" not in text
+    assert (
+        "1 (no firewall), 2 (firewall + package sources), "
+        "3 (firewall without package sources), 4 (agent API only)" in text
+    )
+    assert "reviewer (high / high / level 5)" in text and "commit-reviewer" not in text
     assert "need security.egress" not in text
 
 
@@ -159,7 +162,7 @@ def test_summary_without_sidecar_egress(home: Path) -> None:
 
     caps = dataclasses.replace(PROBED, egress_modes=("firewall",))
     text = capabilities.setup_summary(caps, home=home, cfg=Config())
-    assert 'levels 3 to 5 need security.egress = "firewall" in the global config' in text
+    assert 'levels 4 to 6 need security.egress = "firewall" in the global config' in text
     assert "supports with security.egress = 'sidecar': 1 (no firewall), 2 (" in text
 
 

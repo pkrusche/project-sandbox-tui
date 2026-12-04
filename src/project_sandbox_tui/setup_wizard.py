@@ -81,7 +81,7 @@ What the configured project-sandbox supports here:
 Inspect the project instructions, manifests and existing .project-sandbox-tui.toml.
 Ask me one question at a time and wait for my answers. Ask which tasks I run and
 which internet access and VCS access they need, then propose a project
-security.level from the supported levels above (explain levels 2 and 3 when tests
+security.level from the supported levels above (explain levels 2 and 4 when tests
 need package sources), a catalogue.default_provider from the available provider
 rows, and a persona for each action. Keep network and VCS flags out of extra_args:
 levels own them. Corporate proxy and CA settings belong in the global config.

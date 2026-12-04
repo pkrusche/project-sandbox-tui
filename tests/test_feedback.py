@@ -354,7 +354,7 @@ def test_feedback_successors_apply_configured_launch_overrides(
         action.profile = "local"
         cfg.profiles["local"] = AgentProfile("codex", "model-local", "medium", True, ["--cpus=2"])
     else:
-        action.level = 5
+        action.level = 6
     cfg.actions["review"] = action
     jobs = JobManager(repo, cfg)
     queue = TaskQueue(jobs.state_dir)

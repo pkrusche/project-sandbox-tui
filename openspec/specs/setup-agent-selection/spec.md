@@ -73,7 +73,7 @@ personas with their levels.
 #### Scenario: Launcher without sidecar egress
 - **GIVEN** discovered egress modes include only firewall
 - **WHEN** the wizard starts the interview
-- **THEN** the prompt says that levels 3 to 5 need `security.egress = "firewall"` in the global config
+- **THEN** the prompt says that levels 4 to 6 need `security.egress = "firewall"` in the global config
 
 ### Requirement: Wizard saves the offered providers
 The wizard SHALL show every provider row with its availability, preselecting
@@ -96,4 +96,4 @@ settings in the global config.
 #### Scenario: Python project setup
 - **GIVEN** a python-uv project whose tests need packages from PyPI
 - **WHEN** the setup agent proposes settings
-- **THEN** it explains levels 2 and 3, proposes a project default level, and assigns personas such as checker and reviewer to the test and review actions
+- **THEN** it explains levels 2 and 4, proposes a project default level, and assigns personas such as checker and reviewer to the test and review actions

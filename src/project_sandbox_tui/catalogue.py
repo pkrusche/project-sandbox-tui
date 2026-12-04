@@ -166,13 +166,13 @@ COMMIT_REVIEWER = "commit-reviewer"
 IMPLEMENTER = "implementer"
 
 BUILTIN_PERSONAS: dict[str, Persona] = {
-    "planner": Persona("high", "high", False, 3),
+    "planner": Persona("high", "high", False, 4),
     "checker": Persona("medium", "low", True, 2),
     IMPLEMENTER: Persona("medium", "medium", False, 2),
     "debugger": Persona("frontier", "xhigh", False, 2),
     "chore-runner": Persona("fast", "medium", True, 2),
-    "reviewer": Persona("high", "high", False, 4),
-    COMMIT_REVIEWER: Persona("fast", "low", False, 3, internal=True),
+    "reviewer": Persona("high", "high", False, 5),
+    COMMIT_REVIEWER: Persona("fast", "low", False, 4, internal=True),
 }
 PERSONA_KEYS: dict[str, object] = {"tier": "", "effort": "", "fast": False, "level": 0}
 

@@ -47,7 +47,7 @@ OpenAI. sbx-tui SHALL NOT read a `providers` setting for persona selections.
 sbx-tui SHALL add `--allow-anthropic` and `--allow-openai` for the launch's
 providers only when the launch does not use the agent gateway,
 `network.internet_proxy` is empty, and the launch's egress is the launcher
-firewall: level 2, levels 3 to 5 with `security.egress = "firewall"`, or no
+firewall: levels 2 and 3, levels 4 to 6 with `security.egress = "firewall"`, or no
 level with `network.no_firewall` false. In every other case it SHALL add
 neither flag.
 
@@ -56,14 +56,14 @@ neither flag.
 - **WHEN** the user launches profile `local` at level 2
 - **THEN** the launcher arguments contain `--egress=firewall` and `--allow-anthropic`, and no `--allow-openai`
 
-#### Scenario: Firewall backend at level 4
+#### Scenario: Firewall backend at level 5
 - **GIVEN** `security.egress = "firewall"` and a profile with `providers = ["openai"]`
-- **WHEN** the user launches that profile at level 4
+- **WHEN** the user launches that profile at level 5
 - **THEN** the launcher arguments contain `--egress=firewall`, `--vcs-access=read-only` and `--allow-openai`
 
 #### Scenario: Sidecar backend
 - **GIVEN** `security.egress = "sidecar"` and a profile with `providers = ["anthropic"]`
-- **WHEN** the user launches that profile at level 3
+- **WHEN** the user launches that profile at level 4
 - **THEN** the launcher arguments contain `--egress=sidecar` and no `--allow-anthropic`
 
 #### Scenario: Internet proxy
@@ -124,7 +124,7 @@ other launch of its profile or provider row, and SHALL NOT receive
 `network.allow_destinations` SHALL be a list of `HOST:PORT` entries with a port
 from 1 to 65535 and IPv6 literals in brackets; a malformed entry SHALL be a
 configuration error naming the entry. sbx-tui SHALL add
-`--allow-destination` for each entry at level 2 and for projects without a
+`--allow-destination` for each entry at levels 2 and 3 and for projects without a
 level, and SHALL NOT add it at other levels or when `network.internet_proxy`
 is set.
 
@@ -133,9 +133,9 @@ is set.
 - **WHEN** a launch runs at level 2
 - **THEN** the launcher arguments contain `--allow-destination=db.example.org:5432`
 
-#### Scenario: Not at level 3
+#### Scenario: Not at level 4
 - **GIVEN** `network.allow_destinations = ["db.example.org:5432"]`
-- **WHEN** a launch runs at level 3
+- **WHEN** a launch runs at level 4
 - **THEN** the launcher arguments contain no `--allow-destination`
 
 #### Scenario: Missing port

@@ -24,7 +24,7 @@ from project_sandbox_tui.sandbox import COLIMA_PROFILE_PATTERN, LaunchSpec, RunP
 from project_sandbox_tui.vcs import WORKING_COPY, JjBackend, ReviewCommit
 
 INPUT = "/run/sbx-review"
-LEVEL = 3  # pinned: agent API only, whatever the project's level and network settings
+LEVEL = 4  # pinned: agent API only, whatever the project's level and network settings
 IMAGE = "python:3.12-slim"
 IMAGE_TAG = "sbx-tui-commit-summary:latest"
 # Extra arguments commit review keeps: resource overrides, and the Colima profile,
@@ -93,7 +93,7 @@ def _allowed_args(args: Sequence[str], where: str) -> list[str]:
 def resolve_launch(cfg: Config, repo: Path) -> tuple[Config, LaunchSpec]:
     """The isolated config and spec of a commit summary run.
 
-    The run is pinned to level 3 (the egress backend's API-only flag): shared
+    The run is pinned to level 4 (the egress backend's API-only flag): shared
     network widening is dropped, corporate proxy and CA settings are kept, and the
     empty workspace has no repository metadata, so no --vcs-access is needed.
     """

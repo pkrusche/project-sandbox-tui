@@ -159,7 +159,7 @@ when the action is invoked.
 Commit summaries run in a disposable `python:3.12-slim` sandbox with a
 read-only mount for the staged patches and a separate feedback output mount.
 The workspace is an empty directory, so no repository metadata is visible.
-Isolation is pinned at [level 3](#security-levels) whatever the project's level,
+Isolation is pinned at [level 4](#security-levels) whatever the project's level,
 network settings or selected profile: the run gets only the egress backend's
 API-only flag (`--egress=sidecar` or, with `security.egress = "firewall"`,
 `--egress=firewall`) and never `--no-firewall`, `--extra-domain`,
@@ -349,7 +349,7 @@ tier = "frontier"
 tier = "fast"
 effort = "low"                     # "" or low | medium | high | xhigh | max
 fast = false
-level = 3                          # starting security level 1-5; unset = project default
+level = 3                          # starting security level 1-6; unset = project default
 ```
 
 `[catalogue.models.<vendor>]` changes the tier for every row of that vendor,
@@ -371,24 +371,27 @@ changes, review it with `sbx-tui --trust-config` before changing the selection.
 
 ## Security levels
 
-`[security] level` gives the project a default isolation level on a linear scale.
-A higher level means more isolation. sbx-tui compiles each level to launcher
-flags:
+`[security] level` gives the project a default isolation level. Levels are ordered
+by isolation from 1 to 6. sbx-tui compiles each level to launcher
+flags. Existing configurations and queued jobs use their stored numbers: update
+old levels 3, 4, 5, and 6 to 4, 5, 6, and 3 respectively to retain their
+previous behavior.
 
 | Level | Flags |
 | --- | --- |
 | 1 | `--no-firewall` |
 | 2 | `--egress=firewall`, public HTTPS package sources and `network.extra_domains`, configured `network.allow_destinations`, optional GitHub HTTPS access and the launch's providers |
-| 3 | `--egress=sidecar` or `--egress=firewall` for agent API access, with the launch's providers in firewall mode |
-| 4 | level 3 plus `--vcs-access=read-only` |
-| 5 | level 3 plus `--vcs-access=hidden` |
+| 3 | level 2 without automatically added package sources |
+| 4 | `--egress=sidecar` or `--egress=firewall` for agent API access, with the launch's providers in firewall mode |
+| 5 | level 4 plus `--vcs-access=read-only` |
+| 6 | level 4 plus `--vcs-access=hidden` |
 
 Level 2's package sources are `pypi.org` and `files.pythonhosted.org` for
 `python-uv`; `crates.io`, `index.crates.io` and `static.crates.io` for
 `rust-cargo`; and `registry.npmjs.org` for `node-npm`. A Dockerfile or base
-image adds none. With `network.internet_proxy` set, level 2 omits
+image adds none. With `network.internet_proxy` set, levels 2 and 3 omit
 `--extra-domain` and `--allow-github` because the proxy's policy decides
-which hosts are reachable. Levels 4 and 5 restrict repository
+which hosts are reachable. Levels 5 and 6 restrict repository
 metadata; source files stay writable.
 
 The launcher admits `network.extra_domains` on TCP port 443 and drops
@@ -401,7 +404,7 @@ implicit model provider. A gateway launch reaches the gateway endpoint.
 A direct Pi, OpenCode or Bash launch can enable Anthropic or OpenAI with
 `providers` in its profile or Custom form. The key also works in `[defaults]`
 and in main-config actions with their own `agent`. Persona launches resolve
-providers from the selected catalogue row. A level 2 launch or a launch with
+providers from the selected catalogue row. A level 2 or 3 launch or a launch with
 no level can also admit public `HOST:PORT` destinations from
 `network.allow_destinations`. Use brackets around IPv6 addresses. When an
 Internet proxy is configured, it controls which destinations are reachable.
@@ -423,11 +426,11 @@ level = 2
 ```toml
 # .project-sandbox-tui.toml
 [security]
-level = 3
+level = 4
 
 # ~/.config/project-sandbox-tui/config.toml
 [security]
-egress = "sidecar"      # sidecar (default) | firewall: the backend of levels 3-5
+egress = "sidecar"      # sidecar (default) | firewall: the backend of levels 4-6
 
 [network]
 internet_proxy = "http://proxy.example:3128"
@@ -442,7 +445,7 @@ whose `$XDG_CONFIG_HOME/project-sandbox/egress.toml` decides the allowed hosts
 for every project on that runtime; set it up with `project-sandbox-egress`.
 `sbx-tui doctor` lists the hosts it can read and never changes the file. A
 selected backend that the launcher does not offer fails the launch; sbx-tui
-never switches backends. Level 3 is the launcher's minimum, not a guarantee:
+never switches backends. Level 4 is the launcher's minimum, not a guarantee:
 it is as open as the sidecar policy.
 
 Each job's level starts at the action's `level`, else its persona's level, else
@@ -450,8 +453,8 @@ the project default, and can be changed per job in the `i` / `r` launch forms
 and the workflow picker. A level below the project default is shown in red, and
 `:NAME` asks for confirmation before running an action below it. Levels are not
 remembered. A level the discovered launcher cannot run (no `--egress` for levels
-2 to 5, a missing firewall backend for level 2, a missing configured backend
-for levels 3 to 5, or missing VCS access modes for levels 4 and 5) is marked
+2 through 6, a missing firewall backend for levels 2 and 3, a missing configured backend
+for levels 4 to 6, or missing VCS access modes for levels 5 and 6) is marked
 unavailable and refused; a launcher that could not be probed restricts nothing.
 Tasks queued before a project opted in run at its default level when they start.
 
@@ -463,7 +466,7 @@ When a security level is active, it is the only source of network and VCS flags:
   `--no-internet-proxy-preflight`, `--ca-cert`, `--build-proxy`,
   `--build-no-proxy` and `--build-ca-cert` in `sandbox.extra_args`, profile
   `extra_args` or custom CLI args refuse the launch, naming the setting.
-  Doctor reports them per config key. Use `network.extra_domains` with level 2
+  Doctor reports them per config key. Use `network.extra_domains` with level 2 or 3
   instead of `--extra-domain`, and level 1 for jobs that need no firewall.
 - `network.no_firewall` is ignored; doctor warns about it.
 - `network.internet_proxy`, `no_internet_proxy_preflight`, `ca_certs`,
@@ -533,13 +536,13 @@ ca_certs = []                                  # --ca-cert …
 build_proxy = ""                               # --build-proxy (image builds)
 build_no_proxy = []                            # --build-no-proxy …
 build_ca_certs = []                            # --build-ca-cert …
-extra_domains = []                             # --extra-domain …; level 2 only with [security]
-allow_destinations = []                        # HOST:PORT; level 2 only with [security]
-allow_github = false                           # level 2 only with [security]
+extra_domains = []                             # --extra-domain …; levels 2 and 3 with [security]
+allow_destinations = []                        # HOST:PORT; levels 2 and 3 with [security]
+allow_github = false                           # levels 2 and 3 with [security]
 no_firewall = false                            # ignored with [security]
 
 [security]              # see "Security levels"
-level = 3               # project default 1-5; unset = earlier network behaviour
+level = 3               # project default 1-6; unset = earlier network behaviour
 egress = "sidecar"      # global config only: sidecar | firewall
 
 [catalogue]             # see "Model catalogue and personas"
@@ -694,7 +697,7 @@ as written. Names follow the `[commands]` rules and must not repeat a
   profile or custom CLI args and cannot be combined with `profile`, `agent`,
   `model` or `effort`; an unknown persona is a load error. With
   `persona = "reviewer"` and Claude Code remembered, `:review` runs
-  `--agent=claude --model=claude-opus-5-5 --effort=high` at level 4.
+  `--agent=claude --model=claude-opus-5-5 --effort=high` at level 5.
 - `profile = "NAME"` runs it with the [agent profile](#agent-profiles)'s agent,
   model, effort, fast mode and CLI args. It cannot be combined with `agent`,
   `model` or `effort`, and `custom` is not a profile name.
@@ -707,7 +710,7 @@ as written. Names follow the `[commands]` rules and must not repeat a
   remembered custom agent settings and CLI args apply.
 
 `timeout` applies in every case; unset, it takes the launch default. `level`
-(1 to 5) sets the run's [security level](#security-levels); unset, it takes the
+(1 to 6) sets the run's [security level](#security-levels); unset, it takes the
 persona's level, else the project default. It also works without
 `security.level`. When the resolved level is below the project default, `:NAME`
 asks for confirmation naming both levels before launching or queueing, and

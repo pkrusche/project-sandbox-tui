@@ -81,9 +81,9 @@ def test_egress_is_always_global_only(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("security_table", "message"),
     [
-        ({"level": 6}, "security.level must be between 1 and 5"),
-        ({"level": 0}, "security.level must be between 1 and 5"),
-        ({"level": -1}, "security.level must be between 1 and 5"),
+        ({"level": 7}, "security.level must be one of 1, 2, 3, 4, 5, 6"),
+        ({"level": 0}, "security.level must be one of 1, 2, 3, 4, 5, 6"),
+        ({"level": -1}, "security.level must be one of 1, 2, 3, 4, 5, 6"),
         ({"egress": "squid"}, "security.egress must be one of sidecar, firewall"),
     ],
 )
@@ -116,9 +116,10 @@ def test_build_proxy_from_user_config_at_any_level(tmp_path: Path) -> None:
     [
         (1, ["--no-firewall"]),
         (2, ["--egress=firewall"]),
-        (3, ["--egress=sidecar"]),
-        (4, ["--egress=sidecar", "--vcs-access=read-only"]),
-        (5, ["--egress=sidecar", "--vcs-access=hidden"]),
+        (3, ["--egress=firewall"]),
+        (4, ["--egress=sidecar"]),
+        (5, ["--egress=sidecar", "--vcs-access=read-only"]),
+        (6, ["--egress=sidecar", "--vcs-access=hidden"]),
     ],
 )
 def test_levels_compile_to_exactly_their_flags(
@@ -129,14 +130,14 @@ def test_levels_compile_to_exactly_their_flags(
         network={"extra_domains": ["example.org"], "allow_github": True, "no_firewall": True},
     )
     argv = argv_at(cfg, tmp_path, level)
-    if level == 2:
+    if level in (2, 3):
         flags = [*flags, "--extra-domain=example.org", "--allow-github"]
     assert network_flags(argv) == flags
 
 
 def test_firewall_backend(tmp_path: Path) -> None:
     cfg = cfg_with(security={"egress": "firewall"}, network={"extra_domains": ["example.org"]})
-    assert network_flags(argv_at(cfg, tmp_path, 3)) == ["--egress=firewall"]
+    assert network_flags(argv_at(cfg, tmp_path, 4)) == ["--egress=firewall"]
 
 
 @pytest.mark.parametrize(
@@ -191,9 +192,9 @@ def test_no_security_section_keeps_legacy_flags(tmp_path: Path) -> None:
 
 
 def test_project_default_applies_to_specs_without_a_level(tmp_path: Path) -> None:
-    cfg = cfg_with(security={"level": 3}, network={"no_firewall": True})
+    cfg = cfg_with(security={"level": 4}, network={"no_firewall": True})
     old = LaunchSpec.from_dict({"branch": "feat", "agent": "claude"})
-    assert old.level is None and security.effective_level(cfg, old) == 3
+    assert old.level is None and security.effective_level(cfg, old) == 4
     cfg.project.base_image = "x"
     assert network_flags(build_argv(cfg, tmp_path, old)) == ["--egress=sidecar"]
 
@@ -262,7 +263,7 @@ def test_conflicting_profile_is_refused_and_memory_kept(
     repo: Path, fake_cfg: Callable[..., c.Config]
 ) -> None:
     cfg = fake_cfg()
-    cfg.security.level = 3
+    cfg.security.level = 4
     cfg.profiles["web"] = c.AgentProfile(agent="claude", extra_args=["--extra-domain=example.org"])
     jobs = JobManager(repo, cfg)
     spec = LaunchSpec(
@@ -281,7 +282,7 @@ def test_launch_at_unavailable_level_is_refused(
     repo: Path, fake_cfg: Callable[..., c.Config]
 ) -> None:
     cfg = fake_cfg()
-    cfg.security.level = 3
+    cfg.security.level = 4
     _probe(repo, cfg, HELP.replace("{firewall,sidecar}", "{firewall}"))
     jobs = JobManager(repo, cfg)
     spec = LaunchSpec("main", "claude", mode="background", prompt_text="x")
@@ -327,25 +328,25 @@ def test_level_problems() -> None:
     assert all(caps_mod.level_problems(caps, cfg, level) == [] for level in c.LEVELS)
     old = caps_mod.discover(["ps"], fake_runner({**REAL, "--help": (0, _without_egress())}))
     assert caps_mod.level_problems(old, cfg, 1) == []
-    for level in (2, 3, 4, 5):
+    for level in (2, 3, 4, 5, 6):
         assert "has no --egress option" in caps_mod.level_problems(old, cfg, level)[0]
     sidecar_only = dataclasses.replace(caps, egress_modes=("sidecar",))
     assert "--egress=firewall" in caps_mod.level_problems(sidecar_only, cfg, 2)[0]
-    assert caps_mod.level_problems(sidecar_only, cfg, 3) == []
+    assert caps_mod.level_problems(sidecar_only, cfg, 4) == []
     firewall_only = caps_mod.discover(
         ["ps"],
         fake_runner({**REAL, "--help": (0, HELP.replace("{firewall,sidecar}", "{firewall}"))}),
     )
     assert caps_mod.level_problems(firewall_only, cfg, 2) == []
-    assert "security.egress" in caps_mod.level_problems(firewall_only, cfg, 3)[0]
+    assert "security.egress" in caps_mod.level_problems(firewall_only, cfg, 4)[0]
     cfg.security.egress = "firewall"
-    assert caps_mod.level_problems(firewall_only, cfg, 3) == []
+    assert caps_mod.level_problems(firewall_only, cfg, 4) == []
     no_vcs = HELP.replace("[--vcs-access {full,read-only,hidden}]", "").replace(
         "--vcs-access {full,read-only,hidden}", ""
     )
     caps = caps_mod.discover(["ps"], fake_runner({**REAL, "--help": (0, no_vcs)}))
-    assert caps_mod.level_problems(caps, c.Config(), 3) == []
-    for level in (4, 5):
+    assert caps_mod.level_problems(caps, c.Config(), 4) == []
+    for level in (5, 6):
         assert "has no --vcs-access option" in caps_mod.level_problems(caps, c.Config(), level)[0]
 
 
@@ -358,8 +359,8 @@ def test_fallback_discovery_restricts_no_level() -> None:
     ("level", "egress", "gateway", "proxy", "no_firewall", "expected"),
     [
         (2, "sidecar", False, False, False, True),
-        (4, "firewall", False, False, False, True),
-        (3, "sidecar", False, False, False, False),
+        (5, "firewall", False, False, False, True),
+        (4, "sidecar", False, False, False, False),
         (2, "firewall", True, False, False, False),
         (2, "firewall", False, True, False, False),
         (1, "firewall", False, False, False, False),
@@ -422,3 +423,41 @@ def test_firewall_allowances_follow_launcher_overrides(
     hint = security.level_hint(cfg, None, "pi", providers=spec.providers, extra_args=extra)
     assert ("--allow-openai" in hint) is provider
     assert ("--allow-destination=db.example.org:5432" in hint) is destination
+
+
+def test_level_three_keeps_configured_allowances_without_build_sources() -> None:
+    cfg = cfg_with(
+        project={"build": "python-uv"},
+        network={
+            "extra_domains": ["example.org"],
+            "allow_github": True,
+            "allow_destinations": ["example.org:8443"],
+        },
+    )
+    caps = caps_mod.Capabilities(destination_flag=True, provider_flags=("openai",))
+    flags = security.level_flags(cfg, 3, providers=("openai",), caps=caps)
+    assert flags == [
+        "--egress=firewall",
+        "--extra-domain=example.org",
+        "--allow-github",
+        "--allow-destination=example.org:8443",
+        "--allow-openai",
+    ]
+
+
+def test_level_order_and_persisted_selection() -> None:
+    from project_sandbox_tui.sandbox import LaunchSpec
+
+    assert security.below_default(2, 3)
+    assert security.below_default(3, 4)
+    assert not security.below_default(4, 3)
+    assert LaunchSpec.from_dict({"level": 6}).level == 6
+
+
+def test_level_six_is_valid_for_project_persona_and_action() -> None:
+    cfg = cfg_with(
+        security={"level": 6},
+        personas={"triage": {"tier": "fast", "level": 6}},
+        actions={"triage": {"prompt": "Review", "persona": "triage", "level": 6}},
+    )
+    assert cfg.security.level == cfg.personas["triage"].level == cfg.actions["triage"].level == 6

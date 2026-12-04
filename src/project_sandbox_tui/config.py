@@ -44,7 +44,7 @@ FIREWALL_PROVIDERS = ("anthropic", "openai")
 EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
 RUNTIMES: tuple[str, ...] = ("auto", "apple-container", "docker", "podman", "colima", "chroot")
 GENERATED_BUILDS: tuple[str, ...] = ("", "python-uv", "rust-cargo", "node-npm")
-LEVELS: tuple[int, ...] = (1, 2, 3, 4, 5)  # security levels, more isolation upwards
+LEVELS: tuple[int, ...] = (1, 2, 3, 4, 5, 6)
 EGRESS_BACKENDS: tuple[str, ...] = ("sidecar", "firewall")
 
 PROJECT_CONFIG_NAME = ".project-sandbox-tui.toml"
@@ -128,8 +128,8 @@ class CommitReview:
 
 @dataclass
 class Security:
-    level: int = 0  # project default security level 1-5; 0 = not set (earlier behaviour)
-    egress: str = "sidecar"  # backend for levels 3-5: sidecar | firewall (global config only)
+    level: int = 0  # project default security level 1-6; 0 = not set (earlier behaviour)
+    egress: str = "sidecar"  # backend for levels 4-6: sidecar | firewall (global config only)
 
 
 @dataclass
@@ -271,7 +271,7 @@ class Action:
     timeout: int | None = None  # None = launch default
     profile: str = ""  # [profiles.NAME]; excludes agent, model, effort and persona
     persona: str = ""  # [personas.NAME] or a built-in persona; excludes agent, model, effort
-    level: int | None = None  # security level 1-5; None = the persona's, else the project's
+    level: int | None = None  # security level 1-6; None = the persona's, else the project's
     providers: list[str] | None = None
 
     @property
@@ -557,7 +557,7 @@ class Config:
             if action.timeout is not None and action.timeout < 0:
                 raise ConfigError(f"actions.{name}.timeout must be >= 0")
             if action.level is not None and action.level not in LEVELS:
-                raise ConfigError(f"actions.{name}.level must be between 1 and 5")
+                raise ConfigError(f"actions.{name}.level must be one of 1, 2, 3, 4, 5, 6")
             if action.persona:
                 persona = self.personas.get(action.persona)
                 if persona is None or persona.internal:
@@ -596,7 +596,7 @@ class Config:
     def _validate_security(self) -> None:
         sec, cat, review = self.security, self.catalogue, self.commit_review
         if sec.level and sec.level not in LEVELS:
-            raise ConfigError("security.level must be between 1 and 5")
+            raise ConfigError("security.level must be one of 1, 2, 3, 4, 5, 6")
         if sec.egress not in EGRESS_BACKENDS:
             raise ConfigError(f"security.egress must be one of {', '.join(EGRESS_BACKENDS)}")
         rows = ", ".join(catalogue.ROW_BY_ID)
@@ -929,7 +929,7 @@ def from_dict(data: dict[str, Any]) -> Config:
         cfg.actions[name] = _build_action(name, table)
     security = data.get("security")
     if isinstance(security, dict) and security.get("level") == 0:
-        raise ConfigError("security.level must be between 1 and 5")
+        raise ConfigError("security.level must be one of 1, 2, 3, 4, 5, 6")
     catalogue_table = data.get("catalogue", {})
     if not isinstance(catalogue_table, dict):
         raise ConfigError(f"[catalogue] {TABLES['catalogue']}")
@@ -998,7 +998,7 @@ def _build_persona(name: str, data: Any) -> Persona:
     if values.get("effort", "") and values["effort"] not in EFFORTS:
         raise ConfigError(f"{where}.effort must be empty or one of {', '.join(EFFORTS)}")
     if "level" in values and values["level"] not in LEVELS:
-        raise ConfigError(f"{where}.level must be between 1 and 5")
+        raise ConfigError(f"{where}.level must be one of 1, 2, 3, 4, 5, 6")
     if base is None:
         return Persona(**values)
     return dataclasses.replace(base, **values)

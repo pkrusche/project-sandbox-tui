@@ -277,7 +277,7 @@ def test_default_commit_reviewer_runs_on_codex(tmp_path: Path) -> None:
     assert (spec.persona, spec.provider, spec.level, spec.profile) == (
         "commit-reviewer",
         "codex",
-        3,
+        4,
         "",
     )
 
@@ -343,7 +343,7 @@ def test_explicit_profile_keeps_its_settings_at_the_pinned_level(tmp_path: Path)
         "high",
         True,
         "review",
-        3,
+        4,
     )
 
 
@@ -361,7 +361,7 @@ def test_missing_sidecar_support_is_reported(repo: Path) -> None:
     with pytest.raises(ConfigError, match='project-sandbox-egress.*security.egress = "firewall"'):
         summary.resolve_launch(cfg, repo)
     cfg.security.egress = "firewall"
-    assert summary.resolve_launch(cfg, repo)[1].level == 3
+    assert summary.resolve_launch(cfg, repo)[1].level == 4
 
 
 def test_commit_review_provider_and_history_isolation(tmp_path: Path) -> None:

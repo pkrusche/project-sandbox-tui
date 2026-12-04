@@ -288,14 +288,14 @@ def test_set_catalogue_and_personas(repo: Path, capsys: pytest.CaptureFixture[st
     assert 'catalogue.providers = ["codex", "claude-code"]' in listed
     assert 'catalogue.models.gateway-anthropic.high = "claude-opus-5"' in listed
     assert 'personas.reviewer.tier = "frontier"' in listed
-    assert "personas.reviewer.level = 4" in listed  # built-in fields shown merged
+    assert "personas.reviewer.level = 5" in listed  # built-in fields shown merged
     assert "personas.planner" not in listed  # only configured personas are listed
     assert "security.level = 3" in listed
     code, _, err = set_global("catalogue.models.gateway-mistral.high", "x")
     assert code == 2 and "catalogue.models.gateway-mistral" in err
     code, _, err = set_global("catalogue.gateway_agent", "codex")
     assert code == 2 and "pi, opencode" in err
-    code, _, err = set_global("personas.reviewer.level", "6")
+    code, _, err = set_global("personas.reviewer.level", "7")
     assert code == 2 and "personas.reviewer.level" in err
     code, _, err = set_global("catalogue.models.codex.ultra", "x")
     assert code == 2 and "unknown key" in err
@@ -324,7 +324,7 @@ def test_set_action_persona_and_level(repo: Path, capsys: pytest.CaptureFixture[
     )
     assert code == 2 and "actions.review.persona" in err
     code, _, err = cli(capsys, "config", "set", "--project", "actions.review.level", "0", *r)
-    assert code == 2 and "actions.review.level must be between 1 and 5" in err
+    assert code == 2 and "actions.review.level must be one of 1, 2, 3, 4, 5, 6" in err
 
 
 def test_namespaced_workflow_settings_are_listed_read_only(

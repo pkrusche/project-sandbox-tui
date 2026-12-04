@@ -613,15 +613,15 @@ def level_problems(caps: Capabilities, cfg: Config, level: int | None) -> list[s
     problems: list[str] = []
     if level >= 2 and not caps.egress_modes:
         problems.append(f"level {level} needs --egress, but {who} has no --egress option")
-    elif level == 2 and "firewall" not in caps.egress_modes:
-        problems.append(f"level 2 needs --egress=firewall, which is not supported by {who}")
-    elif level >= 3 and cfg.security.egress not in caps.egress_modes:
+    elif level in (2, 3) and "firewall" not in caps.egress_modes:
+        problems.append(f"level {level} needs --egress=firewall, which is not supported by {who}")
+    elif level in (4, 5, 6) and cfg.security.egress not in caps.egress_modes:
         problems.append(
             f"level {level}: security.egress = {cfg.security.egress!r} is not supported by "
             f"{who}; supported egress modes: {', '.join(caps.egress_modes)}"
         )
-    if level >= 4:
-        mode = "read-only" if level == 4 else "hidden"
+    if level in (5, 6):
+        mode = "read-only" if level == 5 else "hidden"
         if not caps.vcs_modes:
             problems.append(
                 f"level {level} needs --vcs-access, but {who} has no --vcs-access option"
@@ -724,7 +724,7 @@ def _catalogue_summary(cfg: Config, caps: Capabilities, home: Path | None) -> li
     ]
     if caps.discovered and caps.egress_modes and "sidecar" not in caps.egress_modes:
         lines.append(
-            "The launcher has no sidecar egress: levels 3 to 5 need "
+            "The launcher has no sidecar egress: levels 4 to 6 need "
             'security.egress = "firewall" in the global config.'
         )
     return lines

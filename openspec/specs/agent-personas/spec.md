@@ -15,7 +15,7 @@ medium / on / 2; reviewer high / high / off / 4.
 
 #### Scenario: Reviewer on Codex
 - **WHEN** the user launches persona reviewer with provider Codex
-- **THEN** the launch uses `--agent=codex`, `--model=gpt-6.2-sol`, `--effort=high` and runs at level 4
+- **THEN** the launch uses `--agent=codex`, `--model=gpt-6.2-sol`, `--effort=high` and runs at level 5
 
 #### Scenario: Checker on Claude Code
 - **WHEN** the user launches persona checker with provider Claude Code
@@ -39,7 +39,7 @@ SHALL keep their built-in values.
 #### Scenario: Override a built-in persona
 - **GIVEN** `[personas.reviewer] tier = "frontier"`
 - **WHEN** the user launches persona reviewer with provider Claude Code
-- **THEN** the launch uses `claude-fable-5-2` with effort high at level 4
+- **THEN** the launch uses `claude-fable-5-2` with effort high at level 5
 
 #### Scenario: New persona without a tier
 - **WHEN** the config defines `[personas.triage] effort = "low"` without a tier
@@ -56,7 +56,7 @@ starting level. The resolved settings SHALL be shown before launch.
 
 #### Scenario: Preview of a persona launch
 - **WHEN** the user selects provider Gateway/Anthropic and persona planner in a launch form
-- **THEN** the hint shows agent `pi`, model `claude-opus-5-5`, effort high, gateway on and level 3
+- **THEN** the hint shows agent `pi`, model `claude-opus-5-5`, effort high, gateway on and level 4
 
 ### Requirement: Persona launches carry no profile arguments
 A launch resolved from a provider and persona SHALL add no profile or remembered

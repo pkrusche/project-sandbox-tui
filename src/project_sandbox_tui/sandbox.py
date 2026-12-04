@@ -140,7 +140,9 @@ class LaunchSpec:
             extra_args=[str(arg) for arg in raw.get("extra_args") or [] if isinstance(arg, str)],
             persona=str(raw.get("persona") or ""),
             provider=str(raw.get("provider") or ""),
-            level=level if type(level := raw.get("level")) is int and 1 <= level <= 5 else None,
+            level=level
+            if type(level := raw.get("level")) is int and level in (1, 2, 3, 4, 5, 6)
+            else None,
             providers=tuple(p for p in providers if p in FIREWALL_PROVIDERS)
             if isinstance(providers, list)
             else (),

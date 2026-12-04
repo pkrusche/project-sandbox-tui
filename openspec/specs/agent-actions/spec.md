@@ -138,7 +138,7 @@ remembered, and the action's own timeout or the remembered launch timeout.
 #### Scenario: Review action with a persona
 - **GIVEN** `[actions.review] persona = "reviewer"` and the remembered provider is Claude Code
 - **WHEN** the user runs `:review` on a bookmark
-- **THEN** the background run uses `--agent=claude`, `--model=claude-opus-5-5`, effort high and level 4
+- **THEN** the background run uses `--agent=claude`, `--model=claude-opus-5-5`, effort high and level 5
 
 #### Scenario: Unknown persona
 - **WHEN** the config defines `[actions.review] persona = "auditor"` and no persona `auditor` exists

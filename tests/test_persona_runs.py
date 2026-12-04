@@ -40,7 +40,7 @@ def test_review_action_with_a_persona(repo: Path, fake_cfg: Callable[..., Config
         assert (job.spec.persona, job.spec.provider, job.spec.level) == (
             "reviewer",
             "claude-code",
-            4,
+            5,
         )
         await wait_until(pilot, lambda: not app.jobs.running_count(), timeout=15)
         # An action run leaves the remembered selection alone.
@@ -239,13 +239,13 @@ def test_reviewer_step_level(repo: Path, fake_cfg: Callable[..., Config]) -> Non
         await app.run_command(":workflow review")
         picker = await wait_for_screen(app, pilot, WorkflowProfilesScreen)
         level = picker.query_one("#stage-level-0", CycleField)
-        assert level.display and level.value == "4" and not level.has_class("below-default")
+        assert level.display and level.value == "5" and not level.has_class("below-default")
         checker = picker.query_one("#stage-level-1", CycleField)
         assert checker.value == "2" and checker.has_class("below-default")
         assert "below the project default 3" in text(picker.query_one("#stage-level-hint-1"))
-        level.value = "5"
+        level.value = "6"
         await pilot.pause()
-        assert picker.choices()[0].level == 5
+        assert picker.choices()[0].level == 6
 
     run_app(repo, cfg, scenario)
 
@@ -262,10 +262,10 @@ def test_dry_run_preview_of_a_persona_step(repo: Path, fake_cfg: Callable[..., C
         await pilot.press("enter")
         preview = await wait_for_screen(app, pilot, MessageScreen)
         assert (
-            "review (background) · persona reviewer · provider Codex · codex/gpt-6.2-sol/high/L4"
+            "review (background) · persona reviewer · provider Codex · codex/gpt-6.2-sol/high/L5"
             in preview.body
         )
-        assert "level 4 · --egress=sidecar --vcs-access=read-only" in preview.body
+        assert "level 5 · --egress=sidecar --vcs-access=read-only" in preview.body
         assert "level 2 · --egress=firewall" in preview.body  # the checker step
         assert not app.queue.get("feature/x").tasks and not app.jobs.jobs
 

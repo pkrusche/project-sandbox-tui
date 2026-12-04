@@ -150,7 +150,7 @@ capabilities count: built-in fallback lists never block a launch.
 ### Requirement: Egress modes are discovered from the launcher
 sbx-tui SHALL take the supported egress modes from the choices of the
 `--egress` option in `--help`. When the launcher has no such option, no egress
-mode is supported and levels 2 to 5 SHALL be unavailable with that reason.
+mode is supported and levels 2 to 6 SHALL be unavailable with that reason.
 
 #### Scenario: Launcher offers both modes
 - **GIVEN** `--help` lists `--egress {firewall,sidecar}`
@@ -160,7 +160,7 @@ mode is supported and levels 2 to 5 SHALL be unavailable with that reason.
 #### Scenario: Older launcher without the option
 - **GIVEN** `--help` has no `--egress` option
 - **WHEN** the user cycles the level field
-- **THEN** levels 2 to 5 are marked unavailable because the launcher has no `--egress` option, and level 1 remains available
+- **THEN** levels 2 to 6 are marked unavailable because the launcher has no `--egress` option, and level 1 remains available
 
 ### Requirement: Discovered egress modes are cached
 Discovered egress modes SHALL be part of the cached capabilities and SHALL be

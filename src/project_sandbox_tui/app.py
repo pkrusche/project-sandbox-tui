@@ -3847,7 +3847,7 @@ class SandboxTUI(App[None]):
             f"{specs[0].label()} run{profile}."
         )
         level, default = security.effective_level(self.cfg, specs[0]), project_level(self.cfg)
-        below = level is not None and default is not None and level < default
+        below = level is not None and default is not None and security.below_default(level, default)
         if level is not None:
             body += f"\n{self._level_line(specs[0])}"
         if below:

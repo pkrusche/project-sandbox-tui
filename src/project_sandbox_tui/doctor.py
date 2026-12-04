@@ -568,7 +568,7 @@ def _check_egress(cfg: Config, caps: Capabilities) -> list[Check]:
                 name,
                 "fail",
                 f"{backend} (security.egress) is not supported by {who}: {supported}; "
-                "levels 3 to 5 and commit review need it",
+                "levels 4 to 6 and commit review need it",
                 hint if caps.egress_modes else "upgrade project-sandbox",
             )
         ]

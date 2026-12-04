@@ -707,7 +707,7 @@ def test_personas_merge_across_files(tmp_path: Path) -> None:
     ("text", "message"),
     [
         ('[personas.triage]\neffort = "low"\n', "personas.triage.tier"),
-        ("[personas.reviewer]\nlevel = 6\n", "personas.reviewer.level"),
+        ("[personas.reviewer]\nlevel = 7\n", "personas.reviewer.level"),
         ('[catalogue.models.gateway-mistral]\nhigh = "x"\n', "catalogue.models.gateway-mistral"),
         ('[catalogue]\ngateway_agent = "codex"\n', "catalogue.gateway_agent"),
         ('[actions.review]\nprompt = "x"\npersona = "auditor"\n', "actions.review.persona"),
@@ -723,7 +723,7 @@ def test_personas_merge_across_files(tmp_path: Path) -> None:
             '[actions.review]\nprompt = "x"\npersona = "reviewer"\nmodel = "m"\n',
             r"\[actions.review\] sets persona and model",
         ),
-        ('[actions.review]\nprompt = "x"\nlevel = 6\n', "actions.review.level"),
+        ('[actions.review]\nprompt = "x"\nlevel = 7\n', "actions.review.level"),
         ('[commit_review]\nprofile = "a"\nprovider = "codex"\n', "commit_review"),
         ('[commit_review]\nprovider = "mistral"\n', "commit_review.provider"),
     ],

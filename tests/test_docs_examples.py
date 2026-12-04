@@ -59,7 +59,7 @@ def test_security_levels_example(tmp_path: Path) -> None:
     assert firewall_cfg.network.allow_destinations == ["db.example.org:5432"]
     project, global_text = block.split("# ~/.config/project-sandbox-tui/config.toml")
     cfg = load_pair(tmp_path, global_text, project)
-    assert (cfg.security.level, cfg.security.egress) == (3, "sidecar")
+    assert (cfg.security.level, cfg.security.egress) == (4, "sidecar")
     assert cfg.network.build_proxy == "http://proxy.example:3128"
     with pytest.raises(c.ConfigError, match="network.internet_proxy"):
         load_pair(

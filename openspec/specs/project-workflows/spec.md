@@ -127,7 +127,7 @@ prompt.
 #### Scenario: Dry-run preview of a persona step
 - **GIVEN** the TUI runs in dry-run mode and `security.level = 3`
 - **WHEN** the user accepts the picker with `review` on persona reviewer and provider Codex
-- **THEN** the preview lists `review` with persona reviewer, provider Codex, `gpt-6.2-sol`, effort high, level 4 and `--egress=sidecar --vcs-access=read-only`
+- **THEN** the preview lists `review` with persona reviewer, provider Codex, `gpt-6.2-sol`, effort high, level 5 and `--egress=sidecar --vcs-access=read-only`
 
 ### Requirement: Provider and level per step
 For a step whose choice is a persona, the picker SHALL show a provider field

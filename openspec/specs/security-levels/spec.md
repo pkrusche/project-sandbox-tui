@@ -1,7 +1,7 @@
 # security-levels Specification
 
 ## Purpose
-Lets a project choose sandbox isolation on a linear 1–5 scale that sbx-tui
+Lets a project choose sandbox isolation on a linear 1–6 scale that sbx-tui
 compiles to existing project-sandbox network and VCS flags, with a project
 default and visible per-job overrides.
 
@@ -9,25 +9,31 @@ default and visible per-job overrides.
 
 ### Requirement: Levels compile to launcher flags
 Levels SHALL emit these network and VCS flags: level 1 `--no-firewall`; level 2
-`--egress=firewall` plus level-2 sources and destinations; level 3 the egress
-backend flag; level 4 the level 3 flag plus `--vcs-access=read-only`; level 5
-the level 3 flag plus `--vcs-access=hidden`. Levels 2–5 SHALL also emit the
-launch's provider flags when firewall-provider-access permits them. No other
-network or VCS flags SHALL be emitted.
+`--egress=firewall` plus configured domains, destinations and package sources;
+level 3 the same firewall allowances without automatic package sources; level 4
+the configured egress backend; level 5 the level 4 flag plus
+`--vcs-access=read-only`; level 6 the level 4 flag plus `--vcs-access=hidden`.
+Levels 2–6 SHALL also emit the launch's provider flags when firewall-provider-access
+permits them. No other network or VCS flags SHALL be emitted.
 
-#### Scenario: Level 4 with the sidecar backend
+#### Scenario: Level 5 with the sidecar backend
 - **GIVEN** the egress backend is sidecar
-- **WHEN** a launch runs at level 4
+- **WHEN** a launch runs at level 5
 - **THEN** the launcher arguments contain `--egress=sidecar` and `--vcs-access=read-only`, and no `--no-firewall`, `--extra-domain`, `--allow-github`, `--allow-anthropic`, `--allow-openai` or `--allow-destination`
 
 #### Scenario: Level 1
 - **WHEN** a launch runs at level 1
 - **THEN** the launcher arguments contain `--no-firewall` and no `--egress` or `--vcs-access`
 
-#### Scenario: Level 3 with the firewall backend and a provider
+#### Scenario: Level 4 with the firewall backend and a provider
 - **GIVEN** the egress backend is firewall and the launch's providers are `anthropic`
-- **WHEN** a launch runs at level 3
+- **WHEN** a launch runs at level 4
 - **THEN** the network flags are exactly `--egress=firewall` and `--allow-anthropic`
+
+#### Scenario: Level 3 omits package sources
+- **GIVEN** a Python build and configured extra domains and destinations
+- **WHEN** a launch runs at level 3
+- **THEN** the launcher includes configured domains and destinations but no automatic package sources
 
 ### Requirement: Level 2 sources
 At level 2, sbx-tui SHALL add `--extra-domain` for the package sources of
@@ -47,13 +53,13 @@ At level 2, sbx-tui SHALL add `--extra-domain` for the package sources of
 - **WHEN** a launch runs at level 2
 - **THEN** the launcher arguments contain `--egress=firewall` and no `--extra-domain`
 
-#### Scenario: Shared domains outside level 2
+#### Scenario: Shared domains at level 4
 - **GIVEN** `network.extra_domains = ["example.org"]`
-- **WHEN** a launch runs at level 3
+- **WHEN** a launch runs at level 4
 - **THEN** the launcher arguments contain no `--extra-domain`
 
-### Requirement: Level 2 behind an internet proxy
-When `network.internet_proxy` is set, a level 2 launch SHALL NOT add
+### Requirement: Levels 2 and 3 behind an internet proxy
+When `network.internet_proxy` is set, a level 2 or 3 launch SHALL NOT add
 `--extra-domain` or `--allow-github` and SHALL state in its preview that the proxy's policy decides
 which hosts are reachable.
 
@@ -62,20 +68,20 @@ which hosts are reachable.
 - **WHEN** the user previews a level 2 launch
 - **THEN** the arguments contain `--internet-proxy`, omit `--extra-domain` and `--allow-github`, and the preview says the proxy policy applies
 
-### Requirement: Egress backend for levels 3 to 5
-`security.egress` SHALL choose the backend for levels 3 to 5: `sidecar`
+### Requirement: Egress backend for levels 4 to 6
+`security.egress` SHALL choose the backend for levels 4 to 6: `sidecar`
 (default) emits `--egress=sidecar`, and `firewall` emits `--egress=firewall`
 with no extra domains. sbx-tui SHALL NOT switch backends when the selected one
 is unavailable.
 
 #### Scenario: Firewall backend
 - **GIVEN** the global config sets `security.egress = "firewall"`
-- **WHEN** a launch runs at level 3
+- **WHEN** a launch runs at level 4
 - **THEN** the launcher arguments contain `--egress=firewall` and no `--extra-domain`
 
 #### Scenario: Sidecar not offered by the launcher
 - **GIVEN** the egress backend is sidecar and the discovered `--egress` choices do not include `sidecar`
-- **WHEN** the user starts a level 3 launch
+- **WHEN** the user starts a level 4 launch
 - **THEN** sbx-tui refuses the launch naming `security.egress` and the supported egress modes
 
 ### Requirement: Project default level
@@ -159,7 +165,7 @@ discovery failed, levels SHALL NOT be restricted.
 #### Scenario: Launcher without VCS access modes
 - **GIVEN** the discovered launcher has no `--vcs-access` option
 - **WHEN** the user cycles the level field
-- **THEN** levels 4 and 5 are marked unavailable because the launcher has no `--vcs-access` option
+- **THEN** levels 5 and 6 are marked unavailable because the launcher has no `--vcs-access` option
 
 ### Requirement: Previews show the effective isolation
 The launch form preview, the workflow picker and dry-run previews SHALL show

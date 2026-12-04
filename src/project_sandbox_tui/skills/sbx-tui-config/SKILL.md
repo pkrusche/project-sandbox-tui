@@ -49,7 +49,7 @@ have no implicit model provider in the firewall. Gateway profiles use their
 configured gateway endpoint.
 For direct Pi, OpenCode or Bash firewall access, set the profile's
 `providers` to the required vendors from `anthropic` and `openai`. An empty
-list deliberately selects neither. At level 2, use
+list deliberately selects neither. At levels 2 and 3, use
 `network.allow_destinations` for public host and port pairs.
 Set `sandbox.persist_agent_history` to keep Claude history across sessions,
 or set `profiles.NAME.persist_agent_history` to override the project default.
@@ -101,7 +101,7 @@ launcher supports, even one that is not installed on the host. Run
 - `agent NAME`: each agent `sandbox.command` supports and how it can run here:
   `host credentials` (forwarded from the host), `token login` (copilot),
   `no credentials needed` (bash), or `unavailable` with the reason;
-- `vcs access` lists launcher modes used by security levels 4 and 5.
+- `vcs access` lists launcher modes used by security levels 5 and 6.
 - `runtimes`: which isolation runtimes are usable and what `auto` selects;
 - `providers`: each provider row and whether it can run here;
 - `egress backend`: `security.egress`, whether the launcher supports it and, for
@@ -116,7 +116,7 @@ profile's `extra_args`: the user logs in inside the sandbox each time.
 ### Choose a security level, providers and personas
 
 Choose `security.level` for the project's normal work. Use level 2 for dependency
-downloads, level 3 for API-only egress, or levels 4–5 for restricted VCS access.
+downloads, level 3 for the firewall without automatic package sources, level 4 for API-only egress, or levels 5–6 for restricted VCS access.
 See the [security settings and managed flags](https://github.com/pkrusche/project-sandbox-tui/blob/main/docs/configuration.md#security-levels).
 
 Use `sbx-tui doctor` to select an available `catalogue.default_provider`.

@@ -400,24 +400,24 @@ def test_frontier_persona_on_copilot_anthropic_is_refused(
 def test_level_field_follows_project_default(repo: Path, fake_cfg: Callable[..., Config]) -> None:
     LastUsed(profile="").save(repo)
     cfg = fake_cfg()
-    cfg.security.level = 3
+    cfg.security.level = 4
 
     async def scenario(app: SandboxTUI, pilot: Any) -> None:
         form, _controls = await open_form(app, pilot)
         level = field(form, "level")
-        assert level.display and level.value == "3" and not level.has_class("below-default")
+        assert level.display and level.value == "4" and not level.has_class("below-default")
         assert "--egress=sidecar" in hint_text(form, "#level-hint")
         level.value = "2"
         await pilot.pause()
         assert level.has_class("below-default")
-        assert "below the project default 3" in hint_text(form, "#level-hint")
+        assert "below the project default 4" in hint_text(form, "#level-hint")
         assert form.current_spec().level == 2
         assert "--egress=firewall" in str(form.query_one("#preview", Static).render())
         field(form, "profile").value = PERSONA_SETUP
         await pilot.pause()
         field(form, "persona").value = "reviewer"
         await pilot.pause()
-        assert level.value == "4" and not level.has_class("below-default")
+        assert level.value == "5" and not level.has_class("below-default")
         field(form, "provider").value = "copilot-openai"
         await pilot.pause()
         assert "Copilot also allows GitHub hosts" in hint_text(form, "#level-hint")
@@ -459,9 +459,9 @@ def test_unavailable_levels_are_marked(repo: Path, fake_cfg: Callable[..., Confi
     async def scenario(app: SandboxTUI, pilot: Any) -> None:
         form, _controls = await open_form(app, pilot)
         labels = field(form, "level").labels
-        assert labels["3"] == "3 · agent API only"
-        assert labels["4"].endswith("— unavailable") and labels["5"].endswith("— unavailable")
-        field(form, "level").value = "4"
+        assert labels["4"] == "4 · agent API only"
+        assert labels["5"].endswith("— unavailable") and labels["6"].endswith("— unavailable")
+        field(form, "level").value = "5"
         await pilot.pause()
         assert "has no --vcs-access option" in hint_text(form, "#level-hint")
         await pilot.press("enter")

@@ -90,7 +90,7 @@ def test_persona_override_is_field_wise(tmp_path: Path) -> None:
         '[personas.reviewer]\ntier = "frontier"\n[personas.triage]\ntier = "fast"\n'
     )
     cfg = c.load(tmp_path, global_path)
-    assert cfg.personas["reviewer"] == cat.Persona("frontier", "high", False, 4)
+    assert cfg.personas["reviewer"] == cat.Persona("frontier", "high", False, 5)
     assert cfg.personas["triage"] == cat.Persona("fast")
     assert "triage" in cat.offered_personas(cfg.personas)
 
@@ -99,7 +99,7 @@ def test_persona_override_is_field_wise(tmp_path: Path) -> None:
     ("table", "message"),
     [
         ({"triage": {"effort": "low"}}, "personas.triage.tier"),
-        ({"reviewer": {"level": 6}}, "personas.reviewer.level"),
+        ({"reviewer": {"level": 7}}, "personas.reviewer.level"),
         ({"reviewer": {"level": 0}}, "personas.reviewer.level"),
         ({"reviewer": {"tier": "huge"}}, "personas.reviewer.tier"),
         ({"reviewer": {"effort": "extreme"}}, "personas.reviewer.effort"),
@@ -151,12 +151,12 @@ GATEWAY = {"network": {"agent_proxy": "http://127.0.0.1:4000/v1"}}
 @pytest.mark.parametrize(
     ("persona", "provider", "agent", "model", "effort", "fast", "level"),
     [
-        ("reviewer", "codex", "codex", "gpt-6.2-sol", "high", False, 4),
+        ("reviewer", "codex", "codex", "gpt-6.2-sol", "high", False, 5),
         ("checker", "claude-code", "claude", "claude-sonnet-5-5", "low", True, 2),
         ("implementer", "copilot-anthropic", "copilot", "claude-sonnet-5.5", "medium", False, 2),
         ("chore-runner", "gateway-openai", "pi", "gpt-6-luna", "medium", False, 2),
         ("debugger", "gateway-gemini", "pi", "gemini-4-carbon", "", False, 2),
-        ("planner", "copilot-fusion", "copilot", "auto", "", False, 3),
+        ("planner", "copilot-fusion", "copilot", "auto", "", False, 4),
         (
             "planner",
             "gateway-anthropic",
@@ -164,7 +164,7 @@ GATEWAY = {"network": {"agent_proxy": "http://127.0.0.1:4000/v1"}}
             "agent-proxy/claude-opus-5-5",
             "high",
             False,
-            3,
+            4,
         ),
     ],
 )
@@ -205,7 +205,7 @@ def test_gateway_row_without_gateway_is_a_problem() -> None:
 def test_overridden_persona_on_claude_code() -> None:
     cfg = cfg_with(personas={"reviewer": {"tier": "frontier"}})
     setup = resolve(cfg, "reviewer", "claude-code")
-    assert (setup.model, setup.effort, setup.level) == ("claude-fable-5-2", "high", 4)
+    assert (setup.model, setup.effort, setup.level) == ("claude-fable-5-2", "high", 5)
 
 
 def test_persona_launch_adds_no_profile_arguments(tmp_path: Path) -> None:
@@ -218,7 +218,7 @@ def test_persona_launch_adds_no_profile_arguments(tmp_path: Path) -> None:
 
 def test_starting_levels() -> None:
     cfg = cfg_with(security={"level": 3})
-    assert resolve(cfg, "reviewer", "codex").start_level == 4
+    assert resolve(cfg, "reviewer", "codex").start_level == 5
     action = c.Action(prompt="x", persona="reviewer", level=5)
     assert resolve(cfg, "reviewer", "codex", action=action).level == 5
     assert resolve(cfg, "reviewer", "codex", level=1).level == 1

@@ -3704,7 +3704,7 @@ def test_commit_summary_dry_run(
         await pilot.press("s")
         messages = [str(notification.message) for notification in app._notifications]
         assert any(
-            "Dry run · review (codex/chosen-model/medium/L3) · 1 pinned commit" in message
+            "Dry run · review (codex/chosen-model/medium/L4) · 1 pinned commit" in message
             and screen.current_commit.commit[:12] in message
             for message in messages
         )
