@@ -145,7 +145,7 @@ remembered, and the action's own timeout or the remembered launch timeout.
 - **THEN** loading fails with an error naming `actions.review.persona`
 
 ### Requirement: Action level
-An action SHALL accept an optional `level` from 1 to 5. A run of the action
+An action SHALL accept an optional `level` from 1 to 6. A run of the action
 SHALL use that level, otherwise its persona's level, otherwise the project
 default level. When the resolved level is below the project default, `:NAME`
 SHALL ask for confirmation naming both levels before launching or queueing.

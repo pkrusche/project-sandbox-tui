@@ -188,7 +188,9 @@ rebase launches. To create one in the TUI:
 1. Run `:config-profiles`, leave **new profile** selected, and enter a name,
    for example `Deep review`.
 2. Use `tab` / `shift+tab` to move between fields and `h` / `l` on choice
-   fields to set the agent, model, effort and fast mode. Choose **custom (enter
+   fields to set the agent, model, effort and fast mode (plus **providers** for
+   direct `pi`/`opencode`/`bash` launches, or **history** to override Claude
+   history persistence). Choose **custom (enter
    model name)** in the model field to enter a model that is not suggested.
 3. Optionally fill **CLI args** with project-sandbox switches, such as
    `--cpus 4 --memory '16g'`. Shell quoting groups arguments;
@@ -224,7 +226,7 @@ extra_args = ["--memory=16g"]
 | `agent` | An agent the launcher supports, such as `claude`, `codex`, `opencode`, `pi`, `copilot` or `bash` | `claude` |
 | `model` | Model name; blank uses the agent's default | `""` |
 | `effort` | Blank, `low`, `medium`, `high`, `xhigh` or `max` | `""` |
-| `fast` | Fast mode for Codex or Claude; requires project-sandbox ≥ 0.3.1 | `false` |
+| `fast` | Fast mode for Codex or Claude | `false` |
 | `gateway` | Launch through the [agent gateway](#agent-gateway) (`pi`, `opencode` or `bash`) | `false` |
 | `extra_args` | Additional project-sandbox arguments, as an array of strings | `[]` |
 | `providers` | Firewall model providers to admit, chosen from `anthropic` and `openai` | Unset |
@@ -374,8 +376,8 @@ changes, review it with `sbx-tui --trust-config` before changing the selection.
 `[security] level` gives the project a default isolation level. Levels are ordered
 by isolation from 1 to 6. sbx-tui compiles each level to launcher
 flags. Existing configurations and queued jobs use their stored numbers: update
-old levels 3, 4, 5, and 6 to 4, 5, 6, and 3 respectively to retain their
-previous behavior.
+old levels 3, 4 and 5 to 4, 5 and 6 respectively to retain their previous
+behavior (level 3 is now firewall egress without automatic package sources).
 
 | Level | Flags |
 | --- | --- |
@@ -522,7 +524,7 @@ and [action settings](#agent-actions). Security levels apply per run.
 agent = "claude"        # claude | codex | opencode | pi | copilot | bash
 model = ""              # "" = the agent's own default
 effort = ""             # "" or low | medium | high | xhigh | max
-fast = false            # Codex / Claude only; requires project-sandbox >= 0.3.1
+fast = false            # Codex / Claude only
 gateway = false         # pi / opencode / bash through network.agent_proxy
 providers = []          # anthropic and/or openai for direct firewall access
 timeout = 0             # seconds for unsupervised runs, 0 = none

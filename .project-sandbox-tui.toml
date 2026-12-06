@@ -98,11 +98,6 @@ agent = "pi"
 gateway = true
 model = "gemini-4-neon"
 
-[profiles.check-gemini-argon]
-agent = "pi"
-gateway = true
-model = "gemini-4-argon"
-
 [profiles.check-haiku]
 agent = "pi"
 gateway = true
@@ -140,7 +135,7 @@ providers = ["codex", "claude-code", "gateway-openai", "gateway-anthropic", "gat
 default_provider = "codex"
 
 [security]
-level = 3
+level = 4  # API-only egress
 
 [models]
-pi = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-argon", "claude-haiku-5-5"]
+pi = ["gemini-4-hydrogen", "gemini-4-neon", "claude-haiku-5-5"]

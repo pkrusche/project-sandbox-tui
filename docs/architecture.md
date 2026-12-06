@@ -19,6 +19,7 @@ require a `.jj/` directory.
 | `tasks.py` | `:&` / `:*` host commands: detached, output and exit status captured |
 | `launchers.py`, `terminal.py`, `processes.py` | External terminals, terminal restoration and child-process reaping |
 | `feedback.py`, `feedback_host.py`, `feedback_transport.py` | Report protocol, host handoff and per-run resources |
+| `findings.py`, `report_display.py` | Bounded session findings and structured feedback report formatting |
 | `host_session.py` | External host agent runner: persistent PID and exit status |
 | `octopus.py`, `cleanup.py` | Host-side integration and workspace cleanup |
 | `reorganise.py` | `:reorganise` result names and pre-filled prompt |
@@ -46,8 +47,10 @@ along with the profile or persona and provider that supplied them. Dispatch uses
 the saved settings. A task without a saved level takes the current project
 default. Per-run extra arguments follow `sandbox.extra_args`.
 
-1. **Guard:** defer queued background prompts while busy; reject interactive
-   launches into busy workspaces. Then, still under `jobs.lock`,
+1. **Guard:** under `jobs.lock`, check active jobs and observed launcher
+   sessions for the target and any related revisions (same revision, ancestors
+   and descendants); defer queued background prompts while blocked and reject
+   interactive or host launches. Then, still under `jobs.lock`,
    `JobManager.prepare` creates a missing workspace and deploys
    [workspace skills](configuration.md#workspace-skills); a configured skill that
    cannot be deployed stops the launch. Project-sandbox records in

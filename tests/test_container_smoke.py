@@ -322,7 +322,7 @@ def test_real_commit_summary_mount_boundary(
     image = f"sbx-tui-review-smoke-{uuid.uuid4().hex}:test"
     cfg.security.egress = "firewall"  # pinned API-only egress without needing the sidecar
     cfg, spec = commit_summary.resolve_launch(cfg, repo)
-    assert spec.level == 3
+    assert spec.level == 4
     cfg.project.base_image = pytestconfig.getoption("--container-base-image")
     spec.agent = "bash"
     spec.extra_args = [f"--image-tag={image}"]
@@ -417,7 +417,7 @@ class _FakeGateway(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def test_real_gateway_at_level_3(
+def test_real_gateway_at_level_4(
     jj_repo: Path, pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Does --agent-proxy work together with --egress=sidecar? (design open question)"""
@@ -430,7 +430,7 @@ def test_real_gateway_at_level_3(
     cfg.sandbox.runtime = pytestconfig.getoption("--container-runtime")
     cfg.sandbox.no_forward_credentials = True
     cfg.project.base_image = pytestconfig.getoption("--container-base-image")
-    cfg.security.level = 3
+    cfg.security.level = 4
     for check in (
         doctor.check_jj(doctor.run),
         doctor.check_project_sandbox(cfg, doctor.run),
@@ -448,10 +448,10 @@ def test_real_gateway_at_level_3(
     manager = JobManager(jj_repo, cfg)
     report = "python3 /run/sbx-feedback/sbx-report finish --outcome success --summary gateway"
     spec = LaunchSpec(
-        BRANCH, "bash", "smoke-model", gateway=True, level=3, mode="background",
+        BRANCH, "bash", "smoke-model", gateway=True, level=4, mode="background",
         prompt_text=report, timeout=120,
     )  # fmt: skip
-    print(f"Gateway level-3 smoke: runtime={cfg.sandbox.runtime}, image={image}")
+    print(f"Gateway level-4 smoke: runtime={cfg.sandbox.runtime}, image={image}")
     try:
         job = manager.start_background(spec, {})
         assert (

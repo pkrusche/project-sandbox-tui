@@ -8,13 +8,15 @@ default and visible per-job overrides.
 ## Requirements
 
 ### Requirement: Levels compile to launcher flags
-Levels SHALL emit these network and VCS flags: level 1 `--no-firewall`; level 2
-`--egress=firewall` plus configured domains, destinations and package sources;
-level 3 the same firewall allowances without automatic package sources; level 4
-the configured egress backend; level 5 the level 4 flag plus
-`--vcs-access=read-only`; level 6 the level 4 flag plus `--vcs-access=hidden`.
-Levels 2–6 SHALL also emit the launch's provider flags when firewall-provider-access
-permits them. No other network or VCS flags SHALL be emitted.
+Each level SHALL emit only the listed network and VCS flags, plus permitted
+provider flags at levels 2–6 per firewall-provider-access.
+
+- 1: `--no-firewall`
+- 2: `--egress=firewall` with configured domains, destinations and package sources
+- 3: As level 2, without automatic package sources
+- 4: The configured egress backend
+- 5: As level 4, with `--vcs-access=read-only`
+- 6: As level 4, with `--vcs-access=hidden`
 
 #### Scenario: Level 5 with the sidecar backend
 - **GIVEN** the egress backend is sidecar
@@ -124,7 +126,7 @@ launcher if the effective shared, profile or custom extra arguments contain
 #### Scenario: Profile argument conflicts with the level
 - **GIVEN** `security.level = 3` and `[profiles.web] extra_args = ["--extra-domain=example.org"]`
 - **WHEN** the user launches profile `web`
-- **THEN** sbx-tui refuses the launch naming `profiles.web.extra_args` and suggests `network.extra_domains` with level 2
+- **THEN** sbx-tui refuses the launch naming `profiles.web.extra_args` and suggests `network.extra_domains` with level 2 or 3
 
 #### Scenario: Provider flag in profile arguments
 - **GIVEN** `security.level = 3` and `[profiles.pi] extra_args = ["--allow-anthropic"]`

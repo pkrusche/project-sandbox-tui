@@ -4,23 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-### Changed
-
-- Gateway/Gemini high-tier personas now use `gemini-4-neon` instead of `gemini-4-argon`.
-
-### Fixed
-
-- External sessions keep their bookmark reservation when a standalone launcher
-  uses a different `--worktree-dir`. Finished sessions release their reservation
-  even when they finish between refreshes and the TUI only sees the summary.
-- Session tracking honors the launcher's process identity and keeps a new
-  session in the same workspace distinct from the previous run. The generated
-  caller ID takes precedence over shared and profile arguments.
-- Feedback successor actions honor their explicit `providers` list, including
-  an empty list. Launch commands and previews also account for egress and proxy
-  choices in shared, profile and custom arguments when adding firewall allowances.
-
-## [0.5.0] - 2026-12-03
+## [0.5.0] - 2026-12-06
 
 ### Upgrade to project-sandbox 0.5
 
@@ -34,21 +18,47 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Direct firewall launches can configure Anthropic or OpenAI with `providers`.
-  Add the setting to existing Pi and OpenCode profiles that need a model
-  provider. Level 2 also supports `network.allow_destinations` for public
-  host and port pairs.
+- Direct firewall launches can configure Anthropic or OpenAI with `providers`
+  in `[defaults]`, `[profiles.NAME]`, own-agent `[actions.NAME]`, and the
+  Custom launch form. Add the setting to existing Pi and OpenCode profiles
+  that need a model provider. Levels 2 and 3 (and projects without a level)
+  also support `network.allow_destinations` for public `HOST:PORT` pairs.
+- Security level 3 (`3 · firewall without package sources`) runs with firewall
+  egress, `network.extra_domains`, `network.allow_destinations`,
+  `network.allow_github` and configured providers without automatically adding
+  `project.build` package sources.
 - Claude launches can opt into saved history with
   `sandbox.persist_agent_history` or a profile override.
-- Session findings report configuration changes, capture and cleanup issues.
+- Session findings report configuration changes, capture and cleanup issues in
+  notifications, bookmark markers, run details, op history and diff review.
   Failed capture pauses bookmark workflows and identifies the kept workspace.
+- Related-session launch protection blocks starting a sandbox or host session
+  while another session is active on the same revision or an ancestor or
+  descendant (including aliases and `@`). Interactive and host launches name
+  the blocking target and relationship; queued prompts and workflow steps wait
+  in place and retry so unrelated queues continue.
 
 ### Changed
 
-- `project-sandbox` package dependency updated to `>=0.5,<0.6`.
-- Run status follows the launcher's recorded outcome. Preparing sessions
-  reserve their bookmark. `x` now asks the launcher to stop a known
-  interactive sandbox session and checks its progress on subsequent presses.
+- **Breaking (security levels):** Security levels now run from 1 to 6,
+  inserting level 3 (firewall without automatic package sources) and shifting
+  API-only egress and VCS restrictions up by one: level 4 is API-only egress
+  (including commit review and `planner`), level 5 adds
+  `--vcs-access=read-only` (`reviewer`), and level 6 adds
+  `--vcs-access=hidden`. Existing configurations and queued jobs use their
+  stored numbers; update old levels 3, 4 and 5 to 4, 5 and 6 to retain their
+  previous behavior.
+- `project-sandbox` package dependency updated to `>=0.5,<0.6`, and
+  `sbx-tui doctor` requires 0.5.0 or newer.
+- Gateway/Gemini high-tier personas now use `gemini-4-neon` instead of
+  `gemini-4-argon`.
+- Run status follows the launcher's recorded outcome and reports the failure
+  stage when available. Preparing sessions reserve their bookmark and display
+  launcher phases (`preparing`, `stopping`, `finalizing`). `x` now asks the
+  launcher to stop a known interactive sandbox session and checks its progress
+  on subsequent presses.
+- Run and queue detail views format structured feedback reports as field/value
+  rows using JSON Pointer paths and JSON-encoded values.
 
 ### Fixed
 
@@ -64,9 +74,18 @@ All notable changes to this project are documented in this file.
   container yourself.
 - `sbx-tui doctor` checks that the Colima profile selected for
   `runtime = "colima"` answers, instead of warning that it cannot verify it.
-- Commit review accepts `--colima-profile` in shared and profile `extra_args`,
-  so it runs on the same Colima profile as other launches instead of refusing
-  to start.
+- Commit review accepts `--colima-profile` in shared and profile `extra_args`
+  when `sandbox.runtime = "colima"`, so it runs on the same Colima profile as
+  other launches instead of refusing to start.
+- External sessions keep their bookmark reservation when a standalone launcher
+  uses a different `--worktree-dir`. Finished sessions release their reservation
+  even when they finish between refreshes and the TUI only sees the summary.
+- Session tracking honors the launcher's process identity and keeps a new
+  session in the same workspace distinct from the previous run. The generated
+  caller ID takes precedence over shared and profile arguments.
+- Feedback successor actions honor their explicit `providers` list, including
+  an empty list. Launch commands and previews also account for egress and proxy
+  choices in shared, profile and custom arguments when adding firewall allowances.
 
 ## [0.4.0] - 2026-11-24
 

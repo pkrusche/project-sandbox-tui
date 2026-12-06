@@ -53,9 +53,11 @@ namely an unsupported agent, an agent unavailable on this host, an unavailable
 security level is set, a `--vcs-access` mode or `--runtime` value the launcher
 does not list, an unusable `sandbox.runtime`, and gateway use with another agent
 or without a model. **Warnings:** a Claude or Codex model that is not in the
-model list, fast mode on an agent without it, gateway profiles or
+model list, fast mode on an agent without it, direct `pi` or `opencode`
+selections with no `providers` configured, gateway profiles or
 `defaults.gateway` set while `network.agent_proxy` is empty, and actions naming
-an unknown profile. A configured but unused
+an unknown profile. Doctor also reports Claude history persistence settings and
+checks the configured Colima profile when `sandbox.runtime = "colima"`. A configured but unused
 [agent gateway](configuration.md#agent-gateway) is mentioned with a hint. When the
 launcher cannot be probed, a warning says that built-in lists are used and nothing
 is reported as unsupported. If `doctor --json` is unavailable, automatic runtime
@@ -299,7 +301,7 @@ for the next `:reorganise` of the same bookmark. The result must have a new
 bookmark name. Select a feature bookmark as the source.
 Like agent actions, these runs do not change the remembered launch choices or
 the prompt history. The agent needs to create jj commits, so levels with
-read-only or hidden VCS access (4 and 5) cannot complete it.
+read-only or hidden VCS access (5 and 6) cannot complete it.
 Compare the result with [diff review](#diff-review) before replacing the
 original bookmark.
 
@@ -535,7 +537,7 @@ not snapshotted are recorded first and can be recovered via `jj op log`), and
 | Key | Action |
 |---|---|
 | `tab` | Next field (`j`/`k` on choice fields) |
-| `h` `l` | Cycle the setup, provider, persona and level, or agent, gateway, model, effort and fast mode under Custom |
+| `h` `l` | Cycle the setup, provider, persona and level, or agent, gateway, providers, model, effort and fast mode under Custom |
 | `enter` | Launch interactive session; newline in a background prompt |
 | `ctrl+s` / `ctrl+enter` | Submit a background prompt (or click the submit button): run or queue from `r`, save or add from `L`; `ctrl+enter` requires terminal support |
 | `esc` | Cancel; `r` keeps an edited background prompt as a draft |
@@ -568,9 +570,14 @@ field. **on** sends the launch through the [agent gateway](configuration.md#agen
 is remembered per agent like fast mode, and requires a model: the form refuses
 to launch without one. Other agents never use the gateway.
 
+When `pi`, `opencode` or `bash` runs directly (with **gateway** off), Custom
+shows a **providers** field (`none`, `anthropic`, `openai`, or
+`anthropic,openai`) to admit model providers through the launcher firewall. The
+choice is remembered with the other Custom settings.
+
 For Codex and Claude, the Custom **fast** field enables fast mode in interactive
-and background runs. It requires project-sandbox 0.3.1 or later and adds `--fast`
-to the command preview. Other agents hide the field and do not receive the flag.
+and background runs and adds `--fast` to the command preview. Other agents hide
+the field and do not receive the flag.
 Named profiles use their own `fast` setting. Agent actions use the remembered
 preference or defaults.
 

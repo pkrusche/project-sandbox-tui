@@ -269,7 +269,7 @@ warns and starts that field at the launch forms' setup. In `--dry-run` mode,
 `enter` shows each step's persona and provider, profile, action settings or
 Custom, its agent settings, its level with the flags it compiles to, and its
 prompt instead of starting, for example
-`review (background) · persona reviewer · provider Codex · codex/gpt-6.2-sol/high/L4`
+`review (background) · persona reviewer · provider Codex · codex/gpt-6.2-sol/high/L5`
 followed by `level 5 · --egress=sidecar --vcs-access=read-only`.
 
 Each bookmark runs one workflow at a time. In either mode, `:workflow` is refused

@@ -30,8 +30,8 @@ are errors. Use project scope for repository requirements. Use global scope for
 personal defaults only when that is part of the request.
 Remembered launch choices can override configured agent, model, effort, timeout,
 and fast mode. Model and fast-mode choices are remembered separately per agent.
-`defaults.fast = true` enables fast mode for Codex and Claude and requires
-project-sandbox 0.3.1 or later; other agents ignore it.
+`defaults.fast = true` enables fast mode for Codex and Claude. Other agents
+ignore it.
 
 Prefer `sbx-tui config set --project KEY VALUE` for individual changes: it
 preserves comments, validates the merged config, and keeps trusted files trusted.
@@ -133,7 +133,7 @@ unavailable, never replaced by another model. Copilot rows imply GitHub hosts.
 
 ```toml
 [security]
-level = 3
+level = 4  # API-only egress
 
 [catalogue]
 default_provider = "claude-code"
@@ -182,10 +182,11 @@ model IDs by hand, and still never print the key.
 
 ### Save profiles
 
-Use `[profiles.NAME]` to save `agent`, `model`, `effort`, `fast`, `gateway`, and
-profile-only CLI flags. After global and project fields are merged, omitted profile fields use
-built-in profile defaults. A project `extra_args` array replaces the global array
-for that same profile. Set the prompt and timeout in the background launch form.
+Use `[profiles.NAME]` to save `agent`, `model`, `effort`, `fast`, `gateway`,
+`providers`, `persist_agent_history`, and profile-only CLI flags. After global
+and project fields are merged, omitted profile fields use built-in profile
+defaults. A project `extra_args` array replaces the global array for that same
+profile. Set the prompt and timeout in the background launch form.
 
 A browser-testing profile can raise the memory limit and the size of `/dev/shm`.
 

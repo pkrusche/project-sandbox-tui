@@ -86,7 +86,7 @@ class Defaults:
     model: str = ""  # "" = the agent's own default
     effort: str = ""  # "" = the agent's own default
     timeout: int = 0  # seconds for unsupervised runs; 0 = no timeout
-    fast: bool = False  # Codex and Claude; requires project-sandbox >= 0.3.1
+    fast: bool = False  # Codex and Claude only
     gateway: bool = False  # pi / opencode / bash through network.agent_proxy
     providers: list[str] | None = None
 
@@ -2000,7 +2000,7 @@ keep_workspace = true                  # -> --keep-workspace
 # agent = "claude"                     # claude | codex | opencode | pi | copilot | bash
 # model = ""
 # effort = "medium"                    # low | medium | high | xhigh | max
-# fast = false                         # Codex / Claude; project-sandbox >= 0.3.1
+# fast = false                         # Codex / Claude only
 # gateway = false                      # pi / opencode / bash via network.agent_proxy
 
 # [profiles.review]                    # :config-profiles edits these in the TUI
@@ -2033,7 +2033,7 @@ GLOBAL_TEMPLATE = """\
 agent = "claude"          # claude | codex | opencode | pi | copilot | bash
 model = ""                # "" = the agent's own default
 effort = ""               # "" or low | medium | high | xhigh | max
-fast = false              # Codex / Claude; project-sandbox >= 0.3.1
+fast = false              # Codex / Claude only
 gateway = false           # pi / opencode / bash via network.agent_proxy
 timeout = 0               # seconds for unsupervised runs; 0 = none
 

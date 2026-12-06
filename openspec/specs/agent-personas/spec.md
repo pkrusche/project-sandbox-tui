@@ -33,7 +33,7 @@ offered in launch forms or the workflow picker.
 ### Requirement: Configured personas
 `[personas.NAME]` SHALL override the fields of a built-in persona of the same
 name or define a new persona, with `tier` (fast, medium, high or frontier),
-`effort`, `fast` and `level` (1 to 5). Unset fields of an overridden persona
+`effort`, `fast` and `level` (1 to 6). Unset fields of an overridden persona
 SHALL keep their built-in values.
 
 #### Scenario: Override a built-in persona

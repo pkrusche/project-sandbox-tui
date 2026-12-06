@@ -62,12 +62,12 @@ IDs are used exactly as configured.
 
 | Persona | Tier | Effort | Fast | Level |
 | --- | --- | --- | --- | --- |
-| planner | high | high | off | 3 |
+| planner | high | high | off | 4 |
 | checker | medium | low | on | 2 |
 | implementer | medium | medium | off | 2 |
 | debugger | frontier | xhigh | off | 2 |
 | chore-runner | fast | medium | on | 2 |
-| reviewer | high | high | off | 4 |
+| reviewer | high | high | off | 5 |
 
 The level is the persona's starting [security level](configuration.md#security-levels).
 `[personas.NAME]` overrides fields or adds personas. Commit review uses an
@@ -121,7 +121,7 @@ See [state storage](configuration.md#state-directory) for the catalog location.
 
 ## Firewall provider access
 
-Direct Pi and OpenCode sessions can admit Anthropic or OpenAI through the
+Direct Pi, OpenCode and Bash sessions can admit Anthropic or OpenAI through the
 launcher firewall with the profile's `providers` list. For example, set
 `providers = ["openai"]` for an OpenAI model. The Custom launch form offers
 the same choice. Gateway sessions use the configured gateway endpoint, and

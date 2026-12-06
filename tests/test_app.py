@@ -978,6 +978,7 @@ def test_background_run_notifies_and_shows_log(repo: Path, fake_cfg: Callable[..
         assert not isinstance(app.screen, LogScreen)
 
         await pilot.press("x")  # a finished run is cleared at once
+        await app.workers.wait_for_complete()
         assert "feature/x" not in app.jobs.jobs
         # The history keeps the run, with the commit it ended on.
         (run,) = [n for n in app.graph.state.history("feature/x") if n.kind == "run"]
@@ -1787,6 +1788,7 @@ def test_cancel_clears_finished_and_forgets_on_third_press(
         chosen = names[:2] if keys else names[:1]
         app.jobs.STOP_DEBOUNCE_S = 0
         await pilot.press("x")
+        await app.workers.wait_for_complete()
         # A running record must not prevent later selected records from clearing.
         remaining = set(names) - (set(chosen) - {names[0]})
         assert set(app.jobs.jobs) == remaining
@@ -1796,8 +1798,10 @@ def test_cancel_clears_finished_and_forgets_on_third_press(
             assert (row.job is None) == (row.branch.name not in remaining)
 
         await pilot.press("x")
+        await app.workers.wait_for_complete()
         assert names[0] in app.jobs.jobs
         await pilot.press("x")
+        await app.workers.wait_for_complete()
         assert set(app.jobs.jobs) == set(names) - set(chosen)
         assert set(JobManager(repo, app.cfg).jobs) == set(names) - set(chosen)
         assert any("no process was signalled" in str(n.message) for n in app._notifications)
@@ -1848,13 +1852,16 @@ def test_cancel_selected_runs(
             await pilot.press("y")
         else:
             await pilot.press("x")
+        await app.workers.wait_for_complete()
         assert signals == [(pids[name], signal.SIGINT) for name in chosen]
         assert app.selection() == (chosen if keys else [])
         # Retain the selection so escalation reaches the same runs.
         monkeypatch.setattr(app.jobs, "STOP_DEBOUNCE_S", 0)
         await pilot.press("x")
+        await app.workers.wait_for_complete()
         assert signals[len(chosen) :] == [(pids[name], signal.SIGTERM) for name in chosen]
         await pilot.press("x")
+        await app.workers.wait_for_complete()
         assert signals[2 * len(chosen) :] == [(pids[name], signal.SIGKILL) for name in chosen]
         assert set(app.jobs.jobs) == set(names) - set(chosen)  # and forgotten
 
@@ -1890,6 +1897,7 @@ def test_cancel_confirmation_skips_replacement_runs_and_new_tasks(
         app.jobs.save(replace(job, run_id="replacement", pid=1000003))
         app.tasks.save(replace(task, id="second", pid=1000004))
         await pilot.press("y")
+        await app.workers.wait_for_complete()
         assert signals == [(task.pid, signal.SIGINT)]
         assert app.jobs.jobs[name].run_id == "replacement"
 
@@ -3085,6 +3093,7 @@ def test_forgetting_a_finished_run_records_its_outcome(
         assert job.status == "completed"
         # x before any refresh recorded the outcome: the record goes, the outcome stays.
         await pilot.press("j", "x")
+        await app.workers.wait_for_complete()
         assert "feature/x" not in app.jobs.jobs
         assert app.graph.state.history("feature/x")[0].status == "completed"
 
