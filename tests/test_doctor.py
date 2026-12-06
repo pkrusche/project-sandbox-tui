@@ -240,6 +240,7 @@ def test_gateway_profile_without_agent_proxy_warns(
     assert doctor.main(repo) == 0  # a warning, not a problem
 
 
+@pytest.mark.usefixtures("configured_agent_home")
 def test_unknown_action_profiles_warn(
     repo: Path,
     monkeypatch: pytest.MonkeyPatch,
