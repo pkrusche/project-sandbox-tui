@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Gateway/Gemini high-tier personas now use `gemini-4-neon` instead of `gemini-4-argon`.
+
 ### Fixed
 
 - External sessions keep their bookmark reservation when a standalone launcher

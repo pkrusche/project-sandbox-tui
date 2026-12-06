@@ -40,7 +40,7 @@ VENDOR_TIERS: dict[str, dict[str, str]] = {
     "google": {
         "fast": "gemini-4-hydrogen",
         "medium": "gemini-4-neon",
-        "high": "gemini-4-argon",
+        "high": "gemini-4-neon",
         "frontier": "gemini-4-carbon",
     },
 }

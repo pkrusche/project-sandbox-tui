@@ -155,6 +155,7 @@ GATEWAY = {"network": {"agent_proxy": "http://127.0.0.1:4000/v1"}}
         ("checker", "claude-code", "claude", "claude-sonnet-5-5", "low", True, 2),
         ("implementer", "copilot-anthropic", "copilot", "claude-sonnet-5.5", "medium", False, 2),
         ("chore-runner", "gateway-openai", "pi", "gpt-6-luna", "medium", False, 2),
+        ("reviewer", "gateway-gemini", "pi", "gemini-4-neon", "", False, 5),
         ("debugger", "gateway-gemini", "pi", "gemini-4-carbon", "", False, 2),
         ("planner", "copilot-fusion", "copilot", "auto", "", False, 4),
         (

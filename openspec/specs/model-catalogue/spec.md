@@ -49,7 +49,7 @@ SHALL use the Copilot CLI IDs `claude-haiku-5.5`, `claude-sonnet-5.5` and
 
 ### Requirement: Built-in Google tiers
 The `gateway-gemini` row SHALL use fast `gemini-4-hydrogen`, medium
-`gemini-4-neon`, high `gemini-4-argon` and frontier `gemini-4-carbon`.
+`gemini-4-neon`, high `gemini-4-neon` and frontier `gemini-4-carbon`.
 
 #### Scenario: Gemini frontier through the gateway
 - **WHEN** a launch uses provider `gateway-gemini` at tier frontier

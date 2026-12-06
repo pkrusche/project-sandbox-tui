@@ -31,7 +31,7 @@ Each persona asks for a *tier*. The built-in tier models are:
 | Codex, Gateway/OpenAI, Copilot/OpenAI | `gpt-6-luna` | `gpt-6.1-terra` | `gpt-6.2-sol` | `gpt-6.2-astra` |
 | Claude Code, Gateway/Anthropic | `claude-haiku-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` | `claude-fable-5-2` |
 | Copilot/Anthropic | `claude-haiku-5.5` | `claude-sonnet-5.5` | `claude-opus-5.5` | — |
-| Gateway/Gemini | `gemini-4-hydrogen` | `gemini-4-neon` | `gemini-4-argon` | `gemini-4-carbon` |
+| Gateway/Gemini | `gemini-4-hydrogen` | `gemini-4-neon` | `gemini-4-neon` | `gemini-4-carbon` |
 | Copilot/Fusion | `auto` | `auto` | `auto` | `auto` |
 
 A provider without the requested tier is shown as unavailable with the reason,
