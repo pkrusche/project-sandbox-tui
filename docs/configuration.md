@@ -577,6 +577,7 @@ worktree_dir = ""                 # default: sibling <repo>-workspaces
 keep_workspace = true             # reuse the workspace across runs
 default_branch_start = ""         # new bookmarks: auto main/master/trunk, else @- (or @ with no bookmarks)
 main_branch = ""                  # main for diff, fast-forward, @ saves and cleanup; auto main/master/trunk
+protect_related_sessions = true   # false allows different targets to run together even on related mutable revisions
 deploy_config_skill = true        # copy both bundled configuration skills into bookmark workspaces
 
 [ui]

@@ -48,9 +48,10 @@ the saved settings. A task without a saved level takes the current project
 default. Per-run extra arguments follow `sandbox.extra_args`.
 
 1. **Guard:** under `jobs.lock`, check active jobs and observed launcher
-   sessions for the target and any related revisions (same revision, ancestors
-   and descendants); defer queued background prompts while blocked and reject
-   interactive or host launches. Then, still under `jobs.lock`,
+   sessions for the target. With `project.protect_related_sessions` enabled,
+   also check aliases of mutable revisions and ancestry in either direction
+   when the ancestor is mutable. Defer queued background prompts while blocked
+   and reject interactive or host launches. Then, still under `jobs.lock`,
    `JobManager.prepare` creates a missing workspace and deploys
    [workspace skills](configuration.md#workspace-skills); a configured skill that
    cannot be deployed stops the launch. Project-sandbox records in

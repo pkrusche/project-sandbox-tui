@@ -221,6 +221,7 @@ class Project:
     default_branch_start: str = ""  # start revision for new bookmarks ("" = main/trunk/@-)
     main_branch: str = ""  # cleanup removes work fully merged into it ("" = main/master/trunk)
     deploy_config_skill: bool = True  # copy the bundled configuration skills into workspaces
+    protect_related_sessions: bool = True  # guard launches on related mutable revisions
 
 
 @dataclass
@@ -1985,6 +1986,7 @@ base_image = "python:3.12-slim"
 keep_workspace = true                  # -> --keep-workspace
 # default_branch_start = "main"        # start revision for new bookmarks
 # main_branch = "main"                 # baseline for diff, fast-forward, @ saves and cleanup
+# protect_related_sessions = true      # guard launches on related mutable revisions
 # deploy_config_skill = true           # copy the bundled configuration skills into workspaces
 
 # [feedback]

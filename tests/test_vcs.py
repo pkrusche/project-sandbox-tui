@@ -31,6 +31,19 @@ def test_related_targets(repo: Path) -> None:
         backend.related_targets("main", {"missing"})
 
 
+def test_related_targets_with_immutable_ancestor(repo: Path) -> None:
+    from tests.conftest import jj
+
+    jj(repo, "config", "set", "--repo", 'revset-aliases."immutable_heads()"', "main")
+    backend = vcs.detect(repo)
+    backend.create_branch("fresh", "main")
+    backend.create_branch("advanced", "feature/x")
+    assert backend.related_targets("fresh", {"main", "feature/x"}) == {}
+    assert backend.related_targets("feature/x", {"fresh", "advanced"}) == {
+        "advanced": "same revision"
+    }
+
+
 def test_related_targets_merge_and_conflict(repo: Path) -> None:
     from tests.conftest import add_bookmark, jj
 

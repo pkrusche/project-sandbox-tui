@@ -2,27 +2,27 @@
 
 ## Purpose
 
-Coordinate concurrent session launches in one jj repository so an active ancestor and descendant cannot both be admitted by the TUI.
+Coordinate concurrent session launches in one jj repository, allowing bookmarks to share an immutable starting revision.
 
 ## Requirements
 
 ### Requirement: Check related revisions at launch
 
-The TUI SHALL check every interactive, external-terminal, host, background and workflow session at reservation time against active TUI jobs and observed running launcher sessions in the same repository. It SHALL block equal targets, equal revision IDs and ancestry in either direction, including through merges. A blocked immediate launch SHALL identify the requested target, the active target and their relationship.
+The TUI SHALL check every interactive, external-terminal, host, background and workflow session at reservation time against active TUI jobs and observed running launcher sessions in the same repository. It SHALL block equal targets. By default it SHALL also block equal mutable revision IDs and ancestry in either direction when the ancestor is mutable, including through merges. Immutability SHALL follow jj's `immutable()` revset. A blocked immediate launch SHALL identify the requested target, the active target and their relationship.
 
 #### Scenario: Active ancestor
 
-- **WHEN** a host agent runs on a grandparent of a requested bookmark
+- **WHEN** a host agent runs on a mutable grandparent of a requested bookmark
 - **THEN** the TUI identifies the ancestor and prevents the session from starting.
 
 #### Scenario: Active descendant
 
-- **WHEN** a running external launcher session is observable on a descendant of the requested target
+- **WHEN** a running external launcher session is observable on a descendant of the requested mutable target
 - **THEN** the TUI identifies the descendant and prevents the session from starting.
 
 #### Scenario: Aliases and working copy
 
-- **WHEN** the repository working copy or a differently named bookmark resolves to the same revision as an active target
+- **WHEN** the repository working copy or a differently named bookmark resolves to the same mutable revision as an active target
 - **THEN** the TUI blocks the launch.
 
 #### Scenario: Siblings
@@ -30,9 +30,19 @@ The TUI SHALL check every interactive, external-terminal, host, background and w
 - **WHEN** two targets share an ancestor but neither is reachable from the other
 - **THEN** either can start while the other runs, subject to existing launch limits.
 
+#### Scenario: Fresh bookmarks on an immutable revision
+
+- **WHEN** two bookmarks point to the same immutable revision, or one has advanced from it
+- **THEN** either can start while the other runs, subject to existing launch limits.
+
+#### Scenario: Related-session protection disabled
+
+- **WHEN** `project.protect_related_sessions` is false
+- **THEN** admission skips revision relationship checks and continues to block duplicate sessions on the same target.
+
 #### Scenario: Concurrent reservations
 
-- **WHEN** two TUI instances attempt to reserve related targets concurrently
+- **WHEN** two TUI instances attempt to reserve targets concurrently that conflict under the configured protection
 - **THEN** at most one session starts while the other is active.
 
 ### Requirement: Defer queued launches

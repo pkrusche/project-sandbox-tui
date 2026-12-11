@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Distinct bookmarks can run agents in parallel when they start on the same
+  immutable jj revision, including after one advances. Set
+  `project.protect_related_sessions = false` to allow concurrent sessions on
+  distinct targets with related mutable revisions as well.
+
 ## [0.5.0] - 2026-12-06
 
 ### Upgrade to project-sandbox 0.5

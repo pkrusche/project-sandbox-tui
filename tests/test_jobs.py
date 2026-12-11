@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from project_sandbox_tui.config import Config
+from project_sandbox_tui.config import Config, from_dict
 from project_sandbox_tui.jobs import BusyError, JobManager, JobRecord, status_for_exit
 from project_sandbox_tui.sandbox import (
     LaunchSpec,
@@ -23,7 +23,8 @@ from project_sandbox_tui.sandbox import (
     read_sessions,
     running_by_branch,
 )
-from tests.conftest import FAKE, wait_for
+from project_sandbox_tui.vcs import JjBackend
+from tests.conftest import FAKE, jj, wait_for
 
 
 def sessions_for(repo: Path, branches: list[str]) -> dict[str, SessionRecord]:
@@ -32,6 +33,35 @@ def sessions_for(repo: Path, branches: list[str]) -> dict[str, SessionRecord]:
 
 def bg(branch: str, prompt: str) -> LaunchSpec:
     return LaunchSpec(branch=branch, agent="claude", mode="background", prompt_text=prompt)
+
+
+def test_parallel_sessions_on_fresh_bookmarks(repo: Path) -> None:
+    jj(repo, "config", "set", "--repo", 'revset-aliases."immutable_heads()"', "main")
+    backend = JjBackend(repo)
+    for name in ("first", "second"):
+        backend.create_branch(name, "main")
+    first, second = JobManager(repo, Config()), JobManager(repo, Config())
+    second_spec = LaunchSpec("second", "agent")
+    with (
+        first.interactive(LaunchSpec("first", "agent"), {}, host=True, argv=["agent"]),
+        second.interactive(second_spec, {}, host=True, argv=["agent"]),
+    ):
+        assert second.running_count() == 2
+        with (
+            pytest.raises(BusyError, match="second already has a host agent"),
+            first.interactive(second_spec, {}, host=True, argv=["agent"]),
+        ):
+            pass
+
+
+def test_disable_related_session_protection(repo: Path) -> None:
+    jobs = JobManager(repo, from_dict({"project": {"protect_related_sessions": False}}))
+    JjBackend(repo).create_branch("alias", "feature/x")
+    record = SessionRecord("sid", "", str(repo), "", "bash", "running", os.getpid(), "")
+    sessions = {"feature/x": record}
+    assert jobs._launch_busy_reason("main", sessions) is None
+    assert jobs._launch_busy_reason("alias", sessions) is None
+    assert "sid" in (jobs._launch_busy_reason("feature/x", sessions) or "")
 
 
 @pytest.mark.parametrize("prepared", [False, True], ids=["preparing", "custom-workspace"])

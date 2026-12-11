@@ -484,7 +484,8 @@ class JobManager:
             records = sessions if isinstance(sessions, dict) else sessions()
         except (VcsError, OSError) as exc:
             return f"{branch}: cannot check active sessions: {exc}"
-        if reason := self._busy_reason(branch, records):
+        reason = self._busy_reason(branch, records)
+        if reason or not self.cfg.project.protect_related_sessions:
             return reason
         active = {name for name, job in self.jobs.items() if job.running} | set(records)
         if not active:

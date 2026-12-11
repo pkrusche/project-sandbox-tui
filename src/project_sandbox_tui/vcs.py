@@ -355,7 +355,7 @@ class JjBackend:
         )
 
     def related_targets(self, target: str, active: Collection[str]) -> dict[str, str]:
-        """Return active targets equal to, ancestors of, or descendants of target."""
+        """Return related active targets where the common revision can be rewritten."""
         if not active:
             return {}
         commits = {branch.name: branch.commit for branch in self.list_branches()}
@@ -370,8 +370,10 @@ class JjBackend:
                 self._jj("log", "--no-graph", "-r", revset, "-T", 'commit_id ++ "\\n"').splitlines()
             )
 
-        ancestors = matching(f"({candidates}) & ancestors({requested})")
-        descendants = matching(f"({candidates}) & descendants({requested})")
+        # Only the older endpoint can be rewritten under the newer one. It is
+        # the active target for ancestors and the requested target for descendants.
+        ancestors = matching(f"({candidates}) & ancestors({requested}) ~ immutable()")
+        descendants = matching(f"({candidates}) & descendants({requested} ~ immutable())")
         return {
             name: (
                 "same revision"

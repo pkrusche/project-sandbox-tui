@@ -89,9 +89,8 @@ Sessions reuse a bookmark's workspace when it is kept (`keep_workspace`, or
   change in the workspace (`jj -R <workspace> new`) before reusing it for
   unrelated work, and check `jj evolog -r <bookmark>` if a commit grew
   unexpectedly.
-- **Sequential runs can still rewrite descendants.** The TUI prevents related
-  sessions from running together, but a later edit in a kept ancestor workspace
-  can still rebase work created by a descendant session that has already ended.
+- **Sequential runs can still rewrite descendants.** A later edit in a kept
+  ancestor workspace can rebase work created by a session that has already ended.
 - **Test sessions on real bookmarks.** Trying out launch options, e.g.
   `project-sandbox --branch=<bookmark> --keep-workspace --fast`, edits that
   bookmark like any other session. Use a throwaway bookmark for experiments.
@@ -216,12 +215,18 @@ entry saves its agent, model, effort, fast mode, gateway, profile or persona and
 provider, security level, extra arguments, prompt and timeout. Later profile changes do not alter queued entries. Interactive
 sessions (`i` and `I`) must still be started manually and are never queued.
 
-At reservation time, sessions on the same revision or an ancestor or descendant
-block a launch, including aliases and the working copy. Interactive and host
-launches show the blocking target and relationship. Queued prompts and workflow
-steps wait in place and retry, including when the relationship cannot be checked;
-unrelated queues can continue. The check includes observed launcher sessions and
-TUI jobs in this repository. Standalone launchers do not take the TUI's lock.
+Two fresh bookmarks on the same immutable `main` can run sessions in parallel,
+including after one bookmark advances. The TUI uses jj's `immutable()` revset.
+By default, two targets block each other if they point to the same mutable
+revision or if one is a mutable ancestor of the other. This includes aliases
+and the working copy. Set `protect_related_sessions = false` under `[project]`
+to disable this check. Each target still admits only one active session.
+
+Interactive and host launches show the blocking target and relationship.
+Queued prompts and workflow steps wait in place and retry, including when
+the relationship cannot be checked. Other eligible queues can continue.
+The TUI checks its own jobs and observed launcher sessions in this repository
+at reservation time. Standalone launchers do not take the TUI's lock.
 
 The bookmark list shows the pending count and whether dispatch is paused.
 Press `L` for [queue controls](usage.md#prompt-queue), logs and recorded commits.
