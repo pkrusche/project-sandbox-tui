@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-11
+
 - Distinct bookmarks can run agents in parallel when they start on the protected
   main bookmark or the same immutable jj revision, including after one advances.
   This works with unpushed main commits. Set
@@ -459,7 +461,8 @@ Initial release.
   `sbx-tui config`, `sbx-tui doctor` and `--update-models`.
 - Project config is only loaded after review.
 
-[Unreleased]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/pkrusche/project-sandbox-tui/compare/v0.3.0...v0.3.1
