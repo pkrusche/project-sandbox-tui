@@ -217,6 +217,10 @@ sessions (`i` and `I`) must still be started manually and are never queued.
 
 Two fresh bookmarks on the same immutable `main` can run sessions in parallel,
 including after one bookmark advances. The TUI uses jj's `immutable()` revset.
+Run `jj log --count -r 'main & immutable()'` to check the base. A count of
+`0` means local `main` is mutable, which can happen when it is ahead of
+`main@origin`. To branch from the published commit, enter `main@origin` as
+the start revision when creating each bookmark.
 By default, two targets block each other if they point to the same mutable
 revision or if one is a mutable ancestor of the other. This includes aliases
 and the working copy. Set `protect_related_sessions = false` under `[project]`
