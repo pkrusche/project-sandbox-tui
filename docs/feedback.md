@@ -202,6 +202,10 @@ upstream mount format cannot represent them.
 
 ## Project workflows
 
+For a step-by-step illustrated guide progressing from interactive sessions to
+unsupervised queues and multi-step workflows, see
+[Workflows: from interactive sessions to multi-step automation](workflows.md).
+
 Use named workflows to run agent actions, human reviews, and host commands on
 one bookmark. Add a shareable workflow to `.project-sandbox-tui/workflows/spec.toml` and define each referenced agent action in `[actions.NAME]`.
 Actions supply the prompts, an optional timeout and level, and a `persona`;

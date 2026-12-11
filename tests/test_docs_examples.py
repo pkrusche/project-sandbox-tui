@@ -165,3 +165,21 @@ def test_shareable_workflow_example(tmp_path: Path) -> None:
     cfg = c.load(tmp_path)
     assert cfg.workflows["spec"].steps == ["human-review", "host:spec/test"]
     assert "scripts/test.sh" in cfg.commands["spec/test"]
+
+
+def test_workflows_progression_example(tmp_path: Path) -> None:
+    (block,) = toml_blocks(
+        section("workflows.md", "## Stage 3: Multi-step project workflows (`:workflow`)")
+    )
+    path = c.workflow_dir(tmp_path) / "spec.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text(block)
+    c.WorkflowTrust.scan(tmp_path)[0][0].trust()
+    cfg = c.load(tmp_path)
+    assert not cfg.workflow_problems
+    workflow = cfg.workflows["spec"]
+    assert workflow.planning_action == "spec/plan"
+    assert workflow.first_step_interactive is True
+    assert workflow.steps == ["spec/check", "spec/implement", "human-review", "host:spec/test"]
+    assert workflow.pass_state_keys == ["spec_path"]
+    assert cfg.commands["spec/test"] == "uv run pytest -q"

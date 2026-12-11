@@ -88,6 +88,7 @@ files are preserved. Bookmark workspaces get ignored copies, along with any
 
 ## Documentation
 
+- [Workflows: interactive, unsupervised and multi-step pipelines](docs/workflows.md)
 - [Usage and keys](docs/usage.md)
 - [Worked example: foreground and background commands](docs/command-workflow.md)
 - [Sessions, terminals and notifications](docs/sessions.md)
