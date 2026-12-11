@@ -24,7 +24,7 @@ from project_sandbox_tui.screens.launch import LaunchScreen
 from project_sandbox_tui.screens.queue import QueueScreen
 from project_sandbox_tui.vcs import VcsError
 from project_sandbox_tui.widgets import TABLE_PREVIEW_WIDTH, CycleField
-from tests.conftest import wait_for
+from tests.conftest import jj, run, wait_for
 from tests.test_app import run_app, wait_for_screen, wait_until
 
 
@@ -35,6 +35,34 @@ def prompt(text: str, branch: str = "feature/x") -> LaunchSpec:
 def prompts(queue: TaskQueue, branch: str = "feature/x") -> list[str]:
     queue.load()
     return [t.description for t in queue.get(branch).tasks]
+
+
+@pytest.mark.parametrize("ahead", [False, True], ids=["published-main", "local-main-ahead"])
+def test_background_launches_on_fresh_bookmarks(
+    repo: Path, tmp_path: Path, fake_cfg: Callable[..., Config], ahead: bool
+) -> None:
+    remote = tmp_path / "origin.git"
+    run("git", "init", "--bare", str(remote), cwd=tmp_path)
+    jj(repo, "git", "remote", "add", "origin", str(remote))
+    jj(repo, "git", "push", "--bookmark", "main")
+    if ahead:
+        jj(repo, "bookmark", "move", "main", "--to", "feature/x")
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        app._start_launch(prompt("sleep:30", "first"), new_branch_start="main")
+        await wait_until(pilot, lambda: "first" in app._launch_sessions_now())
+        app._start_launch(prompt("sleep:30", "second"), new_branch_start="main")
+        assert app.jobs.jobs["first"].running
+        if ahead:
+            assert "second" not in app.jobs.jobs
+            assert prompts(app.queue, "second") == ["sleep:30"]
+        else:
+            assert prompts(app.queue, "second") == []
+            await wait_until(
+                pilot, lambda: {"first", "second"} <= app._launch_sessions_now().keys()
+            )
+
+    run_app(repo, fake_cfg(), scenario)
 
 
 def test_related_queue_waits_and_retries_after_lookup_failure(

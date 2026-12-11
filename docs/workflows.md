@@ -116,10 +116,13 @@ and `ctrl+r` search inside the prompt box).
 
 ### 2. Work in parallel across bookmarks
 
-Because each bookmark has its own jj workspace, independent bookmarks branched
-from immutable `main` run side by side. Meanwhile, `sbx-tui` automatically
-prevents two sessions from racing on the same mutable revision or stacked
-ancestors (`project.protect_related_sessions`).
+Two fresh bookmarks can run side by side from the same immutable `main`.
+If local `main` is mutable, the default `project.protect_related_sessions`
+setting queues the second background prompt while both bookmarks point to that
+revision. To run the example in parallel when local `main` is ahead of the
+published commit, choose `main@origin` as the start revision for both bookmarks.
+See [Unsupervised task queues](sessions.md#unsupervised-task-queues) for the
+command to check your base and the rules for stacked bookmarks.
 
 ![Bookmark list showing chore/openapi-docs and feature/csv-export running in parallel, fix/rate-limiter completed, and 2/4 files already reviewed on feature/csv-export.](images/workflows/03-parallel-bookmarks.svg)
 
@@ -369,8 +372,9 @@ When two or more bookmarks are ready to combine, mark them in order with `space`
 (or select a range with `v`), then press `r` (background) or `i` (interactive).
 The launch form switches to [merge or rebase](merging.md) mode:
 
-- **Merge** creates a jj merge commit (`merge/csv-rate-limit` by default) from
-  the marked bookmarks and launches the agent to resolve conflicts and run tests.
+- **Merge** creates a jj merge commit from the marked bookmarks and launches
+  the agent to resolve conflicts and run tests. Set the result bookmark to
+  `merge/csv-rate-limit` to follow this example.
 - **Rebase** duplicates each input bookmark's commits onto a chosen base in
   order, leaving the original bookmarks untouched.
 
