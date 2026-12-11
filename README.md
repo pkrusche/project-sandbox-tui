@@ -6,6 +6,8 @@ A [vim](https://www.vim.org/)/[ranger](https://ranger.fm/)-style terminal UI for
 running coding agents in [project-sandbox](https://github.com/pkrusche/project-sandbox)
 containers, with one sandbox per [jj bookmark](https://docs.jj-vcs.dev/latest/bookmarks/).
 
+![High-level overview of project-sandbox-tui: sbx-tui manages a jj repository from a vim/ranger-style TUI, launches one isolated project-sandbox container and jj workspace per bookmark for background runs, multi-step workflows, and interactive sessions, then brings finished work through commit-by-commit human diff review and onto protected main.](docs/images/overview.svg)
+
 > 🤖 Written largely by AI, reviewed by a human. Use at your own risk.
 
 - Run agents interactively or in the background, with completion notifications.
@@ -23,17 +25,6 @@ containers, with one sandbox per [jj bookmark](https://docs.jj-vcs.dev/latest/bo
   [Compare the command modes](docs/usage.md#choosing-how-to-run-a-shell-command),
   or map them to leader keys.
 - Let project-sandbox manage isolation, credentials and workspace teardown.
-
-```text
- sbx-tui   ~/workspace/myproject   5 bookmarks · 1 running
-         bookmark          vs main    reviewed  head      subject                       status
-         @ working copy ●  ↑1                   qzmvtlno  (no description set)
- ▶─╮     merge/parser-tui  ↑6 Δ9      0/9       wnrtlxqz  Merge feature/parser, spike…  merging
- ✓ │     feature/parser    ↑3 Δ5      5/5       sutnpmvo  Add streaming parser          completed
- │ ✗     spike/tui         ↑2 ↓1 Δ4   1/4       zsuskuln  Try a ranger-style layout     failed (1)
- │ │ ○   fix/flaky-tests   ↑1 Δ2      0/2       rlvkpnrz  Stabilise integration tests
- ○─┴─╯   main ●            =                    kxyrwpsn  Initial import
-```
 
 ## Requirements
 
