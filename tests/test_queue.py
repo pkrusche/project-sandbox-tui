@@ -37,32 +37,37 @@ def prompts(queue: TaskQueue, branch: str = "feature/x") -> list[str]:
     return [t.description for t in queue.get(branch).tasks]
 
 
-@pytest.mark.parametrize("ahead", [False, True], ids=["published-main", "local-main-ahead"])
+@pytest.mark.parametrize(
+    ("state", "main"),
+    [("published", "main"), ("ahead", "main"), ("unpushed", "main"), ("unpushed", "release")],
+)
 def test_background_launches_on_fresh_bookmarks(
-    repo: Path, tmp_path: Path, fake_cfg: Callable[..., Config], ahead: bool
+    repo: Path, tmp_path: Path, fake_cfg: Callable[..., Config], state: str, main: str
 ) -> None:
-    remote = tmp_path / "origin.git"
-    run("git", "init", "--bare", str(remote), cwd=tmp_path)
-    jj(repo, "git", "remote", "add", "origin", str(remote))
-    jj(repo, "git", "push", "--bookmark", "main")
-    if ahead:
-        jj(repo, "bookmark", "move", "main", "--to", "feature/x")
+    if main != "main":
+        jj(repo, "bookmark", "rename", "main", main)
+    if state in {"published", "ahead"}:
+        remote = tmp_path / "origin.git"
+        run("git", "init", "--bare", str(remote), cwd=tmp_path)
+        jj(repo, "git", "remote", "add", "origin", str(remote))
+        jj(repo, "git", "push", "--bookmark", main)
+    if state == "ahead":
+        jj(repo, "bookmark", "move", main, "--to", "feature/x")
+    assert jj(repo, "log", "--count", "-r", f"{main} & immutable()").strip() == (
+        "1" if state == "published" else "0"
+    )
 
     async def scenario(app: SandboxTUI, pilot: Any) -> None:
-        app._start_launch(prompt("sleep:30", "first"), new_branch_start="main")
-        await wait_until(pilot, lambda: "first" in app._launch_sessions_now())
-        app._start_launch(prompt("sleep:30", "second"), new_branch_start="main")
-        assert app.jobs.jobs["first"].running
-        if ahead:
-            assert "second" not in app.jobs.jobs
-            assert prompts(app.queue, "second") == ["sleep:30"]
-        else:
-            assert prompts(app.queue, "second") == []
-            await wait_until(
-                pilot, lambda: {"first", "second"} <= app._launch_sessions_now().keys()
-            )
+        app._start_launch(prompt("sleep:30", "feature-1"), new_branch_start=main)
+        await wait_until(pilot, lambda: "feature-1" in app._launch_sessions_now())
+        app._start_launch(prompt("sleep:30", "feature-2"), new_branch_start=main)
+        assert app.jobs.jobs["feature-1"].running
+        assert prompts(app.queue, "feature-2") == []
+        await wait_until(
+            pilot, lambda: {"feature-1", "feature-2"} <= app._launch_sessions_now().keys()
+        )
 
-    run_app(repo, fake_cfg(), scenario)
+    run_app(repo, fake_cfg(main_branch=main if main != "main" else ""), scenario)
 
 
 def test_related_queue_waits_and_retries_after_lookup_failure(

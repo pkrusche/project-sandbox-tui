@@ -4,8 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Distinct bookmarks can run agents in parallel when they start on the same
-  immutable jj revision, including after one advances. Set
+- Distinct bookmarks can run agents in parallel when they start on the protected
+  main bookmark or the same immutable jj revision, including after one advances.
+  This works with unpushed main commits. Set
   `project.protect_related_sessions = false` to allow concurrent sessions on
   distinct targets with related mutable revisions as well.
 

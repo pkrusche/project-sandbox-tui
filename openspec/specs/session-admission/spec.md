@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Coordinate concurrent session launches in one jj repository, allowing bookmarks to share an immutable starting revision.
+Coordinate concurrent session launches in one jj repository, allowing bookmarks to start from protected main or share an immutable starting revision.
 
 ## Requirements
 
 ### Requirement: Check related revisions at launch
 
-The TUI SHALL check every interactive, external-terminal, host, background and workflow session at reservation time against active TUI jobs and observed running launcher sessions in the same repository. It SHALL block equal targets. By default it SHALL also block equal mutable revision IDs and ancestry in either direction when the ancestor is mutable, including through merges. Immutability SHALL follow jj's `immutable()` revset. A blocked immediate launch SHALL identify the requested target, the active target and their relationship.
+The TUI SHALL check every interactive, external-terminal, host, background and workflow session at reservation time against active TUI jobs and observed running launcher sessions in the same repository. It SHALL block equal targets. By default it SHALL also block equal mutable revision IDs and ancestry in either direction when the ancestor is mutable, including through merges. Immutability SHALL follow jj's `immutable()` revset. Two feature bookmarks MAY share the tip of the protected main bookmark as their base, even when it is mutable. The relationship check SHALL still apply to sessions targeting the working copy or main itself. A blocked immediate launch SHALL identify the requested target, the active target and their relationship.
 
 #### Scenario: Active ancestor
 
@@ -33,6 +33,11 @@ The TUI SHALL check every interactive, external-terminal, host, background and w
 #### Scenario: Fresh bookmarks on an immutable revision
 
 - **WHEN** two bookmarks point to the same immutable revision, or one has advanced from it
+- **THEN** either can start while the other runs, subject to existing launch limits.
+
+#### Scenario: Feature bookmarks on unpushed main
+
+- **WHEN** two feature bookmarks point to the mutable tip of the configured or detected main bookmark, or one has advanced from it
 - **THEN** either can start while the other runs, subject to existing launch limits.
 
 #### Scenario: Related-session protection disabled

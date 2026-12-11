@@ -44,6 +44,23 @@ def test_related_targets_with_immutable_ancestor(repo: Path) -> None:
     }
 
 
+def test_related_targets_with_protected_base(repo: Path) -> None:
+    from tests.conftest import jj
+
+    backend = vcs.detect(repo)
+    backend.create_branch("fresh", "main")
+    assert backend.related_targets("fresh", {"feature/x"}) == {}
+    assert backend.related_targets("feature/x", {"fresh"}) == {}
+
+    jj(repo, "edit", "main")
+    assert backend.related_targets("fresh", {"@"}) == {"@": "same revision"}
+    assert backend.related_targets("@", {"feature/x"}) == {"feature/x": "descendant"}
+
+    jj(repo, "bookmark", "move", "main", "--to", "feature/x")
+    assert backend.related_targets("fresh", {"feature/x"}) == {"feature/x": "descendant"}
+    assert backend.related_targets("feature/x", {"fresh"}) == {"fresh": "ancestor"}
+
+
 def test_related_targets_merge_and_conflict(repo: Path) -> None:
     from tests.conftest import add_bookmark, jj
 

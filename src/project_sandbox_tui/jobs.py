@@ -491,7 +491,9 @@ class JobManager:
         if not active:
             return None
         try:
-            related = JjBackend(self.repo).related_targets(branch, active)
+            related = JjBackend(self.repo).related_targets(
+                branch, active, self.cfg.project.main_branch
+            )
         except (VcsError, OSError) as exc:
             return f"{branch}: cannot check active session relationships: {exc}"
         if related:

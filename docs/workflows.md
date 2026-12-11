@@ -116,13 +116,10 @@ and `ctrl+r` search inside the prompt box).
 
 ### 2. Work in parallel across bookmarks
 
-Two fresh bookmarks can run side by side from the same immutable `main`.
-If local `main` is mutable, the default `project.protect_related_sessions`
-setting queues the second background prompt while both bookmarks point to that
-revision. To run the example in parallel when local `main` is ahead of the
-published commit, choose `main@origin` as the start revision for both bookmarks.
-See [Unsupervised task queues](sessions.md#unsupervised-task-queues) for the
-command to check your base and the rules for stacked bookmarks.
+Two fresh bookmarks can run side by side from the same protected `main`,
+including when local `main` has unpushed commits. See
+[Unsupervised task queues](sessions.md#unsupervised-task-queues) for the rules
+for stacked bookmarks.
 
 ![Bookmark list showing chore/openapi-docs and feature/csv-export running in parallel, fix/rate-limiter completed, and 2/4 files already reviewed on feature/csv-export.](images/workflows/03-parallel-bookmarks.svg)
 

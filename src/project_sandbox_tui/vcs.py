@@ -354,7 +354,9 @@ class JjBackend:
             self.root,
         )
 
-    def related_targets(self, target: str, active: Collection[str]) -> dict[str, str]:
+    def related_targets(
+        self, target: str, active: Collection[str], main: str = ""
+    ) -> dict[str, str]:
         """Return related active targets where the common revision can be rewritten."""
         if not active:
             return {}
@@ -362,7 +364,8 @@ class JjBackend:
         for name in {target, *active}:
             if not commits.get(name):
                 raise VcsError(f"cannot resolve target {name!r} unambiguously")
-        requested = commit_revset(commits[target])
+        requested_commit = commits[target]
+        requested = commit_revset(requested_commit)
         candidates = " | ".join(commit_revset(commits[name]) for name in active)
 
         def matching(revset: str) -> set[str]:
@@ -374,17 +377,31 @@ class JjBackend:
         # the active target for ancestors and the requested target for descendants.
         ancestors = matching(f"({candidates}) & ancestors({requested}) ~ immutable()")
         descendants = matching(f"({candidates}) & descendants({requested} ~ immutable())")
-        return {
-            name: (
+        baseline = main_branch(commits.keys() - {WORKING_COPY}, main)
+        baseline_commit = commits.get(baseline or "")
+        related: dict[str, str] = {}
+        for name in sorted(active):
+            candidate = commits[name]
+            is_ancestor = candidate in ancestors
+            if not is_ancestor and candidate not in descendants:
+                continue
+            base = candidate if is_ancestor else requested_commit
+            # Feature sessions advance their own bookmarks off this base. A
+            # working copy or a standalone run on main can still rewrite it.
+            if (
+                base == baseline_commit
+                and target not in {WORKING_COPY, baseline}
+                and name not in {WORKING_COPY, baseline}
+            ):
+                continue
+            related[name] = (
                 "same revision"
-                if commits[name] == commits[target]
+                if candidate == requested_commit
                 else "ancestor"
-                if commits[name] in ancestors
+                if is_ancestor
                 else "descendant"
             )
-            for name in sorted(active)
-            if commits[name] in ancestors or commits[name] in descendants
-        }
+        return related
 
     def list_branches(self, *, compare_to_main: str | None = None) -> list[Branch]:
         """List local bookmarks, optionally comparing to configured/auto-detected main."""

@@ -50,8 +50,9 @@ default. Per-run extra arguments follow `sandbox.extra_args`.
 1. **Guard:** under `jobs.lock`, check active jobs and observed launcher
    sessions for the target. With `project.protect_related_sessions` enabled,
    also check aliases of mutable revisions and ancestry in either direction
-   when the ancestor is mutable. Defer queued background prompts while blocked
-   and reject interactive or host launches. Then, still under `jobs.lock`,
+   when the ancestor is mutable. Allow two feature bookmarks to share the tip
+   of the protected main bookmark as their base. Defer queued background prompts
+   while blocked and reject interactive or host launches. Then, still under `jobs.lock`,
    `JobManager.prepare` creates a missing workspace and deploys
    [workspace skills](configuration.md#workspace-skills); a configured skill that
    cannot be deployed stops the launch. Project-sandbox records in

@@ -215,16 +215,16 @@ entry saves its agent, model, effort, fast mode, gateway, profile or persona and
 provider, security level, extra arguments, prompt and timeout. Later profile changes do not alter queued entries. Interactive
 sessions (`i` and `I`) must still be started manually and are never queued.
 
-Two fresh bookmarks on the same immutable `main` can run sessions in parallel,
-including after one bookmark advances. The TUI uses jj's `immutable()` revset.
-Run `jj log --count -r 'main & immutable()'` to check the base. A count of
-`0` means local `main` is mutable, which can happen when it is ahead of
-`main@origin`. To branch from the published commit, enter `main@origin` as
-the start revision when creating each bookmark.
+Two fresh bookmarks on the protected main bookmark can run sessions in
+parallel, including before main is pushed and after one bookmark advances.
+Sessions can also share any revision in jj's `immutable()` revset.
+
 By default, two targets block each other if they point to the same mutable
-revision or if one is a mutable ancestor of the other. This includes aliases
-and the working copy. Set `protect_related_sessions = false` under `[project]`
-to disable this check. Each target still admits only one active session.
+revision or if one is a mutable ancestor of the other. The protected main
+exception applies to feature bookmarks that share its tip as a base. Aliases
+of other mutable revisions and sessions targeting `@` still use the relationship
+check. Set `protect_related_sessions = false` under `[project]` to disable this
+check. Each target still admits only one active session.
 
 Interactive and host launches show the blocking target and relationship.
 Queued prompts and workflow steps wait in place and retry, including when
