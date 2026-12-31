@@ -100,7 +100,8 @@ launcher supports, even one that is not installed on the host. Run
 
 - `agent NAME`: each agent `sandbox.command` supports and how it can run here:
   `host credentials` (forwarded from the host), `token login` (copilot),
-  `no credentials needed` (bash), or `unavailable` with the reason;
+  `Gemini API key` or `login in sandbox` (agy), `no credentials needed` (bash),
+  or `unavailable` with the reason;
 - `vcs access` lists launcher modes used by security levels 5 and 6.
 - `runtimes`: which isolation runtimes are usable and what `auto` selects;
 - `providers`: each provider row and whether it can run here;
@@ -130,6 +131,11 @@ fast mode and starting level.
 then required). `[catalogue.models.<vendor|row>] TIER = "model"` pins a model;
 an empty value disables that tier. A provider without the tier is shown as
 unavailable, never replaced by another model. Copilot rows imply GitHub hosts.
+
+For Google Antigravity on project-sandbox 0.6.0, use provider `antigravity`
+or profile agent `agy`. It accepts model and effort directly. Check account
+model IDs with `agy models` on the host. A sandbox sign-in works interactively.
+For unattended work, confirm a host login or Gemini API key is available.
 
 ```toml
 [security]

@@ -41,7 +41,7 @@ TIMEOUT_SECONDS = 20
 MAX_AGE_DAYS = 365  # catalog models released longer ago are not suggested
 STALE_AFTER_DAYS = 30  # the launch form mentions the age of an older list
 
-PROVIDERS: dict[str, str] = {"claude": "anthropic", "codex": "openai"}  # agent -> catalog key
+PROVIDERS: dict[str, str] = {"claude": "anthropic", "codex": "openai", "agy": "google"}
 
 CLAUDE_ALIASES: tuple[str, ...] = (
     "opus",
@@ -190,6 +190,8 @@ def parse_catalog(
         for key, entry in entries.items():
             model_id = _valid_id(key)
             if model_id is None or not isinstance(entry, dict):
+                continue
+            if agent == "agy" and not model_id.startswith("gemini-"):
                 continue
             modalities = _table(entry.get("modalities"))
             released = _released(entry.get("release_date"))

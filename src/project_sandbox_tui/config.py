@@ -36,8 +36,8 @@ from project_sandbox_tui.catalogue import BUILTIN_PERSONAS, Persona
 from project_sandbox_tui.launchers import TERMINALS, fill_command
 
 # Fallbacks for when the launcher's --help cannot be read (see capabilities.py);
-# kept in step with project-sandbox 0.5.0.
-AGENTS: tuple[str, ...] = ("claude", "codex", "opencode", "pi", "copilot", "bash")
+# kept in step with project-sandbox 0.6.0.
+AGENTS: tuple[str, ...] = ("claude", "codex", "opencode", "pi", "copilot", "agy", "bash")
 FAST_AGENTS: tuple[str, ...] = ("claude", "codex")
 GATEWAY_AGENTS: tuple[str, ...] = ("pi", "opencode", "bash")  # --agent-proxy
 FIREWALL_PROVIDERS = ("anthropic", "openai")
@@ -1999,7 +1999,7 @@ keep_workspace = true                  # -> --keep-workspace
 # max_steps = 1                     # includes initial task; limit pauses the queue
 
 # [defaults]
-# agent = "claude"                     # claude | codex | opencode | pi | copilot | bash
+# agent = "claude"                     # claude | codex | opencode | pi | copilot | agy | bash
 # model = ""
 # effort = "medium"                    # low | medium | high | xhigh | max
 # fast = false                         # Codex / Claude only
@@ -2032,7 +2032,7 @@ GLOBAL_TEMPLATE = """\
 # project-sandbox-tui — global settings
 
 [defaults]
-agent = "claude"          # claude | codex | opencode | pi | copilot | bash
+agent = "claude"          # claude | codex | opencode | pi | copilot | agy | bash
 model = ""                # "" = the agent's own default
 effort = ""               # "" or low | medium | high | xhigh | max
 fast = false              # Codex / Claude only

@@ -223,7 +223,7 @@ extra_args = ["--memory=16g"]
 
 | Field | Meaning | Default when omitted |
 |---|---|---|
-| `agent` | An agent the launcher supports, such as `claude`, `codex`, `opencode`, `pi`, `copilot` or `bash` | `claude` |
+| `agent` | An agent the launcher supports, such as `claude`, `codex`, `opencode`, `pi`, `copilot`, `agy` or `bash` | `claude` |
 | `model` | Model name; blank uses the agent's default | `""` |
 | `effort` | Blank, `low`, `medium`, `high`, `xhigh` or `max` | `""` |
 | `fast` | Fast mode for Codex or Claude | `false` |
@@ -232,15 +232,14 @@ extra_args = ["--memory=16g"]
 | `providers` | Firewall model providers to admit, chosen from `anthropic` and `openai` | Unset |
 | `persist_agent_history` | Keep Claude transcripts and project memory | Inherits `sandbox.persist_agent_history` |
 
-Agent and runtime names are checked for form when the configuration loads
-(lowercase letters, digits and dashes), not against a fixed list. Which agents,
-`--vcs-access` modes and runtimes are supported comes from the configured
-`sandbox.command`: its `--help` and `doctor --json` output (project-sandbox 0.5.0
-supports the `copilot` agent and the `colima` and `chroot` runtimes). `sbx-tui doctor`
-reports unsupported settings. A launch is refused before the launcher runs when
-discovered capabilities show that its agent, `--vcs-access` mode or `--runtime`
-is unsupported. When discovery fails, launches are never blocked and the
-launcher reports any error itself.
+When loading configuration, sbx-tui checks that agent and runtime names use
+lowercase letters, digits and dashes. It discovers supported agents,
+`--vcs-access` modes and runtimes by running the configured `sandbox.command`
+with `--help` and `doctor --json`.
+[Antigravity](models.md#google-antigravity) (`agy`) requires project-sandbox 0.6.0 or later.
+`sbx-tui doctor` reports unsupported settings. The TUI refuses launches when
+discovery shows that the agent, `--vcs-access` mode or `--runtime` is unsupported.
+If discovery fails, the TUI lets the launcher report any errors.
 
 A named profile supplies these fields directly. After merging global and project
 config, omitted fields use the defaults in the table rather than `[defaults]` or
@@ -400,7 +399,7 @@ The launcher admits `network.extra_domains` on TCP port 443 and drops
 resolutions to private addresses. `network.allow_github` grants HTTPS access
 to GitHub endpoints. Git over SSH and GitHub's published IP ranges stay
 outside that allowance. In firewall mode the launcher admits the built-in
-provider for Claude, Codex and Copilot. Pi, OpenCode and Bash have no
+provider for Claude, Codex, Copilot and Antigravity. Pi, OpenCode and Bash have no
 implicit model provider. A gateway launch reaches the gateway endpoint.
 
 A direct Pi, OpenCode or Bash launch can enable Anthropic or OpenAI with
@@ -521,7 +520,7 @@ and [action settings](#agent-actions). Security levels apply per run.
 
 ```toml
 [defaults]
-agent = "claude"        # claude | codex | opencode | pi | copilot | bash
+agent = "claude"        # claude | codex | opencode | pi | copilot | agy | bash
 model = ""              # "" = the agent's own default
 effort = ""             # "" or low | medium | high | xhigh | max
 fast = false            # Codex / Claude only

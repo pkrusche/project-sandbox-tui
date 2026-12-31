@@ -8,8 +8,10 @@ from pathlib import Path
 import pytest
 
 from project_sandbox_tui import capabilities as caps_mod
+from project_sandbox_tui import catalogue
 from project_sandbox_tui.capabilities import (
     AGENT_GATEWAY,
+    GEMINI_API_KEY,
     HOST_CREDENTIALS,
     NO_CREDENTIALS,
     SANDBOX_LOGIN,
@@ -17,7 +19,7 @@ from project_sandbox_tui.capabilities import (
     Capabilities,
     RuntimeStatus,
 )
-from project_sandbox_tui.config import AGENTS, RUNTIMES
+from project_sandbox_tui.config import AGENTS, RUNTIMES, Config
 
 FIXTURES = Path(__file__).with_name("fixtures")
 HELP = (FIXTURES / "project-sandbox-0.4.1-help.txt").read_text()
@@ -193,6 +195,28 @@ def test_launch_without_gateway_does_not_count_gateway(host: Path) -> None:
 def test_token_login_and_bash(host: Path) -> None:
     assert caps_mod.agent_sources("copilot", PROBED, home=host).sources == (TOKEN_LOGIN,)
     assert caps_mod.agent_sources("bash", PROBED, home=host).sources == (NO_CREDENTIALS,)
+
+
+def test_antigravity_discovery_and_login(host: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = Config()
+    row = catalogue.ROW_BY_ID["antigravity"]
+    old = caps_mod.discover(["ps"], fake_runner(REAL))
+    assert not caps_mod.provider_availability(cfg, old, row, home=host).available
+
+    monkeypatch.setattr(caps_mod, "installed_version", lambda: "0.6.0")
+    responses = {
+        **REAL,
+        "--version": (0, "project-sandbox 0.6.0"),
+        "--help": (0, "--agent {claude,codex,opencode,pi,copilot,agy,bash}"),
+    }
+    caps = caps_mod.discover(["ps"], fake_runner(responses))
+    assert caps.discovered and "agy" in caps.agents
+    result = caps_mod.provider_availability(cfg, caps, row, home=host)
+    assert result.available and result.sources == (GEMINI_API_KEY, SANDBOX_LOGIN)
+    assert dict(caps_mod.profile_agents(caps, home=host))["agy"] == result
+    assert caps_mod.gateway_problems("agy", "gemini-4-neon", True)
+    cfg.sandbox.no_forward_credentials = True
+    assert caps_mod.agent_sources("agy", caps, home=host, cfg=cfg).sources == (SANDBOX_LOGIN,)
 
 
 def test_no_forward_credentials_is_login_in_sandbox(host: Path) -> None:

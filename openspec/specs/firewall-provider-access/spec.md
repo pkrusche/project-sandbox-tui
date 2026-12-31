@@ -32,8 +32,8 @@ SHALL NOT accept `providers`.
 ### Requirement: Persona selections derive providers
 A launch selected through a persona and provider row SHALL use the providers
 derived from the row: none for a gateway row and for a row whose agent is
-Claude, Codex or Copilot; otherwise the row's vendor when it is Anthropic or
-OpenAI. sbx-tui SHALL NOT read a `providers` setting for persona selections.
+Claude, Codex, Copilot or Antigravity. Other direct rows SHALL use their vendor
+when it is Anthropic or OpenAI. sbx-tui SHALL NOT read a `providers` setting for persona selections.
 
 #### Scenario: Claude Code row
 - **WHEN** the user launches persona `implementer` with the Claude Code row at level 2

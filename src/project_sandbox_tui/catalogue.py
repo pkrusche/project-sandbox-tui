@@ -90,6 +90,7 @@ ROWS: tuple[ProviderRow, ...] = (
         effort=False,
         models=dict.fromkeys(TIERS, "auto"),
     ),
+    ProviderRow("antigravity", "Antigravity", "google", "agy"),
 )
 ROW_BY_ID: dict[str, ProviderRow] = {row.id: row for row in ROWS}
 
@@ -107,7 +108,7 @@ def row_agent(cfg: Config, row: ProviderRow) -> str:
 
 
 def row_providers(cfg: Config, row: ProviderRow) -> tuple[str, ...]:
-    if row.gateway or row_agent(cfg, row) in ("claude", "codex", "copilot"):
+    if row.gateway or row_agent(cfg, row) in ("claude", "codex", "copilot", "agy"):
         return ()
     return (row.vendor,) if row.vendor in ("anthropic", "openai") else ()
 

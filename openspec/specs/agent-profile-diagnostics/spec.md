@@ -86,7 +86,7 @@ SHALL show the launcher's detail text and hint.
 - **THEN** doctor reports a failure for `sandbox.runtime` with the launcher's detail and hint
 
 ### Requirement: Questionable selections warn
-Doctor SHALL warn, without failing, about a Claude or Codex model that appears
+Doctor SHALL warn, without failing, about a Claude, Codex or Antigravity model that appears
 in none of that agent's model suggestions while a model list is available, and
 about fast mode set for an agent without fast mode. It SHALL NOT warn about
 models for other agents.

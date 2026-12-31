@@ -112,6 +112,7 @@ def test_unavailable_agent_is_marked_with_reason(
         form, controls = await open_form(app, pilot)
         labels = field(form, "provider").labels
         assert "no ~/.codex" in labels["codex"] and "not supported" in labels["copilot-openai"]
+        assert "not supported" in labels["antigravity"]
         controls.query_one("#agent", CycleField).value = "codex"
         await pilot.pause()
         assert "codex: unavailable — no ~/.codex on this host" in status(controls)
@@ -262,6 +263,13 @@ def test_persona_mode_without_profiles(repo: Path, fake_cfg: Callable[..., Confi
         )
         assert (spec.persona, spec.provider, spec.extra_args) == ("implementer", "codex", [])
         assert field(form, "level").display and field(form, "level").value == "2"
+
+        assert labels["antigravity"] == "Antigravity"
+        field(form, "provider").value = "antigravity"
+        await pilot.pause()
+        spec = form.current_spec()
+        assert (spec.agent, spec.model, spec.effort) == ("agy", "gemini-4-neon", "medium")
+        assert not spec.gateway and not spec.providers
 
     run_app(repo, cfg, scenario)
 

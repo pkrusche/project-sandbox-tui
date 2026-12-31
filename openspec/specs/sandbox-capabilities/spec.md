@@ -67,13 +67,19 @@ entry records which runtime auto-selection picks.
 ### Requirement: Host availability of supported agents
 For each supported agent, sbx-tui SHALL report whether it can run on this host
 and through which sources. The sources are: forwarded host credentials, the
-configured agent gateway, a token-based login (copilot), or no credentials
+configured agent gateway, a token-based login (copilot), a Gemini API key
+(agy), interactive sandbox login, or no credentials
 needed (bash). An agent with no source is unavailable, with a reason.
 
 #### Scenario: Host credentials present
 - **GIVEN** the host has the Claude configuration directory that project-sandbox forwards
 - **WHEN** sbx-tui reports agent availability
 - **THEN** claude is available with source "host credentials"
+
+#### Scenario: Antigravity on a fresh host
+- **GIVEN** the launcher supports `agy` and the host has no Antigravity configuration
+- **WHEN** sbx-tui reports agent availability with default credential forwarding
+- **THEN** agy is offered with Gemini API key and sandbox login options
 
 #### Scenario: Agent reachable only through the gateway
 - **GIVEN** the host has no Pi configuration and `network.agent_proxy` is configured

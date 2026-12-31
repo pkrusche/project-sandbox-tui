@@ -57,6 +57,22 @@ def test_catalogue_overrides() -> None:
     assert cat.model_for(cfg, row("codex"), "frontier") is None  # empty disables
 
 
+def test_antigravity_uses_google_tiers_with_independent_overrides() -> None:
+    cfg = cfg_with(
+        catalogue={
+            "providers": ["antigravity"],
+            "default_provider": "antigravity",
+            "models": {"google": {"high": "shared"}, "antigravity": {"frontier": ""}},
+        },
+        commit_review={"provider": "antigravity"},
+    )
+    assert cat.models_for_agent(cfg, "agy") == ["gemini-4-hydrogen", "gemini-4-neon", "shared"]
+    assert resolve(cfg, "debugger", "antigravity").problem == "Antigravity has no frontier model"
+    assert cat.model_for(cfg, row("gateway-gemini"), "frontier") == "gemini-4-carbon"
+    _, profile = cfg.commit_summary_profile()
+    assert (profile.agent, profile.model, profile.effort) == ("agy", "gemini-4-hydrogen", "low")
+
+
 @pytest.mark.parametrize(
     ("catalogue", "message"),
     [
@@ -157,6 +173,7 @@ GATEWAY = {"network": {"agent_proxy": "http://127.0.0.1:4000/v1"}}
         ("chore-runner", "gateway-openai", "pi", "gpt-6-luna", "medium", False, 2),
         ("reviewer", "gateway-gemini", "pi", "gemini-4-neon", "", False, 5),
         ("debugger", "gateway-gemini", "pi", "gemini-4-carbon", "", False, 2),
+        ("checker", "antigravity", "agy", "gemini-4-neon", "low", False, 2),
         ("planner", "copilot-fusion", "copilot", "auto", "", False, 4),
         (
             "planner",

@@ -62,7 +62,14 @@ def test_setup_dialog(home: Path) -> None:
 
 @pytest.mark.parametrize(
     ("host", "flags"),
-    [("claude", []), ("codex", []), ("pi", []), ("copilot", ["-i"]), ("opencode", ["--prompt"])],
+    [
+        ("claude", []),
+        ("codex", []),
+        ("pi", []),
+        ("copilot", ["-i"]),
+        ("opencode", ["--prompt"]),
+        ("agy", ["-i"]),
+    ],
 )
 def test_host_handoff(tmp_path, monkeypatch, host, flags) -> None:
     (tmp_path / ".jj").mkdir()

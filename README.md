@@ -33,7 +33,8 @@ containers, with one sandbox per [jj bookmark](https://docs.jj-vcs.dev/latest/bo
 - [jj](https://github.com/jj-vcs/jj) ≥ 0.46 on `PATH`. For an existing Git
   repository, run `jj git init --colocate`.
 - [project-sandbox](https://github.com/pkrusche/project-sandbox) ≥ 0.5.0 on `PATH`, plus
-  Apple Containers, Docker or Podman.
+  Apple Containers, Docker or Podman. [Google Antigravity](docs/models.md#google-antigravity)
+  requires project-sandbox ≥ 0.6.0.
 
 ## Getting started
 
@@ -52,8 +53,9 @@ sbx-tui             # launch
 ```
 
 For guided setup, run `sbx-setup-wizard` in your jj checkout. Choose an installed
-host agent (Claude, Codex, Pi, GitHub Copilot or OpenCode) to conduct the interview,
-then select agents for sandbox profiles. The wizard lists agents supported by your
+host agent (Claude, Codex, Pi, GitHub Copilot, OpenCode or Google Antigravity)
+to conduct the interview, then select agents for sandbox profiles.
+The wizard lists agents supported by your
 configured project-sandbox and explains how each can authenticate on this host;
 they do not all need to be installed locally. Select **Use the agent gateway**
 to offer Pi, OpenCode and Bash profiles through `network.agent_proxy`. Clear the providers you do

@@ -23,6 +23,7 @@ A provider is an access route plus a model vendor, with a fixed agent:
 | Copilot/OpenAI (`copilot-openai`) | copilot | OpenAI |
 | Copilot/Anthropic (`copilot-anthropic`) | copilot | Copilot's dotted Claude IDs |
 | Copilot/Fusion (`copilot-fusion`) | copilot | Copilot Fusion picks the model; no `--effort` |
+| Antigravity (`antigravity`) | agy | Google Gemini, direct |
 
 Each persona asks for a *tier*. The built-in tier models are:
 
@@ -31,7 +32,7 @@ Each persona asks for a *tier*. The built-in tier models are:
 | Codex, Gateway/OpenAI, Copilot/OpenAI | `gpt-6-luna` | `gpt-6.1-terra` | `gpt-6.2-sol` | `gpt-6.2-astra` |
 | Claude Code, Gateway/Anthropic | `claude-haiku-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` | `claude-fable-5-2` |
 | Copilot/Anthropic | `claude-haiku-5.5` | `claude-sonnet-5.5` | `claude-opus-5.5` | — |
-| Gateway/Gemini | `gemini-4-hydrogen` | `gemini-4-neon` | `gemini-4-neon` | `gemini-4-carbon` |
+| Antigravity, Gateway/Gemini | `gemini-4-hydrogen` | `gemini-4-neon` | `gemini-4-neon` | `gemini-4-carbon` |
 | Copilot/Fusion | `auto` | `auto` | `auto` | `auto` |
 
 A provider without the requested tier is shown as unavailable with the reason,
@@ -57,6 +58,22 @@ the others from launch forms and the workflow picker.
 Pin or disable models with
 [`[catalogue.models]`](configuration.md#model-catalogue-and-personas). Model
 IDs are used exactly as configured.
+
+## Google Antigravity
+
+With project-sandbox 0.6.0 or later, choose **Antigravity** in persona mode
+or `agy` in Custom and saved profiles. The direct provider passes the persona's
+effort and needs no gateway. If `catalogue.providers` limits the choices,
+include `antigravity` in that list.
+
+Run `agy models` on the host to check which IDs your account supports.
+Pin tiers under `[catalogue.models.antigravity]` to change only this route.
+Use `[models]` with `agy = ["gemini-4-neon"]` to put a model first in Custom.
+
+Interactive sessions can sign in inside the sandbox. For headless runs,
+sign in on the host with `agy login` or supply a Gemini API key. The launcher
+checks credentials at launch. See its
+[Antigravity authentication options](https://github.com/pkrusche/project-sandbox/blob/v0.6.0/docs/usage.md#google-antigravity-cli).
 
 ## Personas
 
@@ -112,7 +129,7 @@ sbx-tui --update-models https://mirror.example/api.json
 ```
 
 Downloads require HTTPS, respect `HTTPS_PROXY` and have a 20 MB limit. The catalog
-keeps non-deprecated Anthropic and OpenAI models released in the last year with
+keeps non-deprecated Anthropic, OpenAI and Google Gemini models released in the last year with
 reasoning and tool calling, including context sizes and prices. Failed validation
 or downloads preserve the previous catalog. The form warns if it is missing or
 over 30 days old.

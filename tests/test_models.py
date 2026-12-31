@@ -68,7 +68,7 @@ def catalog() -> dict[str, Any]:
                 "gpt-image-2": entry(modalities={"input": ["text"], "output": ["image"]}),
             }
         },
-        "google": {"models": {"gemini-x": entry()}},
+        "google": {"models": {"gemini-x": entry(), "gemma-x": entry()}},
     }
 
 
@@ -86,7 +86,8 @@ def raw(data: Any) -> bytes:
 
 def test_parse_catalog_filters_sorts_and_sanitises() -> None:
     agents = m.parse_catalog(raw(catalog()), today=TODAY)
-    assert set(agents) == {"claude", "codex"}
+    assert set(agents) == {"claude", "codex", "agy"}
+    assert [x.id for x in agents["agy"]] == ["gemini-x"]
     assert [x.id for x in agents["claude"]] == [
         "claude-sonnet-5-5",
         "claude-odd-values",
@@ -112,7 +113,7 @@ def test_parse_catalog_filters_sorts_and_sanitises() -> None:
         (b"<html>", "not valid JSON"),
         pytest.param(b"[" * 2000 + b"}", "not valid JSON", id="deeply-nested"),
         (b"[1, 2]", "not an object"),
-        (raw({"google": {"models": {}}}), "no anthropic or openai"),
+        (raw({"unknown": {"models": {}}}), "no anthropic or google or openai"),
     ],
 )
 def test_parse_catalog_rejects_unexpected_input(payload: bytes, message: str) -> None:
@@ -579,6 +580,19 @@ def test_launch_form_suggests_downloaded_models(repo: Path, fake_cfg: Any, tmp_p
         assert "sonnet" not in model.options
         assert model.value == ""
         assert form.current_spec().model == ""
+        form.query_one("#agent", CycleField).value = "agy"
+        await pilot.pause()
+        assert model.options == [
+            "",
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
+            "gemini-4-carbon",
+            "gemini-x",
+            CUSTOM_MODEL,
+        ]
+        assert form.query_one("#effort").display
+        for field in ("#fast", "#gateway", "#providers"):
+            assert not form.query_one(field).display
 
     run_form(repo, fake_cfg(), check)
 
@@ -699,3 +713,15 @@ def test_doctor_accepts_catalogue_models() -> None:
 
     assert _model_listed(Config(), "claude", "claude-fable-5-2", None) is True
     assert _model_listed(Config(), "codex", "gpt-6.2-sol", None) is True
+    assert _model_listed(Config(), "agy", "gemini-4-neon", None) is True
+
+
+def test_doctor_checks_antigravity_only_with_google_catalog() -> None:
+    from project_sandbox_tui.doctor import _model_listed
+
+    cfg = Config()
+    store = m.Store(agents={"claude": [m.ModelInfo("claude-model")]})
+    assert _model_listed(cfg, "agy", "gemini-x", store) is None
+    store.agents["agy"] = [m.ModelInfo("gemini-x")]
+    assert _model_listed(cfg, "agy", "gemini-x", store) is True
+    assert _model_listed(cfg, "agy", "another-model", store) is False

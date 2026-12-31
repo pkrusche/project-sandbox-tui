@@ -686,17 +686,17 @@ def _selections(
 def _model_listed(
     cfg: Config, agent: str, model: str, store: models_mod.Store | None
 ) -> bool | None:
-    """Whether a Claude/Codex model appears in the suggestions; None = no list to check."""
-    if agent not in ("claude", "codex") or not model:
+    """Whether a model appears in the suggestions; None = no list to check."""
+    if agent not in models_mod.PROVIDERS or not model:
         return None
-    if model in catalogue.models_for_agent(cfg, agent):
+    if model in catalogue.models_for_agent(cfg, agent) or model in cfg.models.get(agent, []):
         return True
-    if store is None and (agent == "claude" or not models_mod.codex_cache_models()):
-        return None  # only aliases or nothing: an unknown full ID proves nothing
-    names = models_mod.suggestions(
-        agent, cfg.models.get(agent), store, catalogue.models_for_agent(cfg, agent)
-    )
-    return model in names if names else None
+    names = models_mod.suggestions(agent, None, store)
+    if model in names:
+        return True
+    if (store and store.agents.get(agent)) or (agent == "codex" and names):
+        return False
+    return None  # partial and older catalogs can lack this agent entirely
 
 
 def check_agent_selections(

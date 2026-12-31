@@ -11,13 +11,13 @@ to what each agent and access route can run.
 sbx-tui SHALL offer one list of providers, each a route plus vendor with a
 fixed agent: `codex` (Codex, agent codex), `claude-code` (Claude Code, agent
 claude), `gateway-openai`, `gateway-anthropic` and `gateway-gemini` (through the
-agent gateway), and `copilot-openai`, `copilot-anthropic` and `copilot-fusion`
-(agent copilot). Each row SHALL be shown with a readable label such as
+agent gateway), `copilot-openai`, `copilot-anthropic` and `copilot-fusion`
+(agent copilot), and `antigravity` (agent agy). Each row SHALL be shown with a readable label such as
 `Gateway/Anthropic`.
 
 #### Scenario: Provider list
 - **WHEN** the user opens the provider field in a launch form
-- **THEN** it lists Codex, Claude Code, Gateway/OpenAI, Gateway/Anthropic, Gateway/Gemini, Copilot/OpenAI, Copilot/Anthropic and Copilot/Fusion in that order
+- **THEN** it lists Codex, Claude Code, Gateway/OpenAI, Gateway/Anthropic, Gateway/Gemini, Copilot/OpenAI, Copilot/Anthropic, Copilot/Fusion and Antigravity in that order
 
 #### Scenario: Agent follows from the row
 - **WHEN** a launch uses provider `claude-code`
@@ -48,12 +48,17 @@ SHALL use the Copilot CLI IDs `claude-haiku-5.5`, `claude-sonnet-5.5` and
 - **THEN** the launcher arguments contain `--model=claude-sonnet-5-5`
 
 ### Requirement: Built-in Google tiers
-The `gateway-gemini` row SHALL use fast `gemini-4-hydrogen`, medium
+The `gateway-gemini` and `antigravity` rows SHALL use fast `gemini-4-hydrogen`, medium
 `gemini-4-neon`, high `gemini-4-neon` and frontier `gemini-4-carbon`.
 
 #### Scenario: Gemini frontier through the gateway
 - **WHEN** a launch uses provider `gateway-gemini` at tier frontier
 - **THEN** the launch uses model `gemini-4-carbon` through the agent gateway
+
+#### Scenario: Direct Gemini with Antigravity
+- **GIVEN** the launcher supports `agy`
+- **WHEN** a launch uses provider `antigravity` with persona checker
+- **THEN** the launcher arguments contain `--agent=agy`, `--model=gemini-4-neon` and `--effort=low` and omit `--fast` and `--agent-proxy`
 
 ### Requirement: Copilot Fusion
 The `copilot-fusion` row SHALL launch Copilot with model `auto` for every tier,

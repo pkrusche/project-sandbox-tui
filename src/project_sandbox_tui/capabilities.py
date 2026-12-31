@@ -64,6 +64,7 @@ RuntimeState = Literal["usable", "unavailable", "unknown"]
 HOST_CREDENTIALS = "host credentials"
 AGENT_GATEWAY = "agent gateway"
 TOKEN_LOGIN = "token login"
+GEMINI_API_KEY = "Gemini API key"
 SANDBOX_LOGIN = "login in sandbox"
 NO_CREDENTIALS = "no credentials needed"
 
@@ -355,9 +356,13 @@ def _availability(
         sources.append(HOST_CREDENTIALS)
     if agent == "copilot":
         sources.append(TOKEN_LOGIN)
+    # agy can use a key from pass or sign in interactively even on a fresh host.
+    # The launcher resolves credentials at launch, including for headless runs.
+    if agent == "agy" and not sandbox_login:
+        sources.append(GEMINI_API_KEY)
     if gateway and agent in GATEWAY_AGENTS:
         sources.append(AGENT_GATEWAY)
-    if sandbox_login:
+    if sandbox_login or agent == "agy":
         sources.append(SANDBOX_LOGIN)
     if sources:
         return Availability(True, tuple(sources))

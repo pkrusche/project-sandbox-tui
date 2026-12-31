@@ -31,6 +31,7 @@ HOST_AGENTS = {
     "pi": "Pi",
     "copilot": "GitHub Copilot",
     "opencode": "OpenCode",
+    "agy": "Google Antigravity",
 }
 
 
@@ -296,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"sbx-setup-wizard: could not save catalogue.providers: {exc}", file=sys.stderr)
         return 1
     executable = paths[interview.host]
-    flags = {"copilot": ["-i"], "opencode": ["--prompt"]}.get(interview.host, [])
+    flags = {"copilot": ["-i"], "agy": ["-i"], "opencode": ["--prompt"]}.get(interview.host, [])
     try:
         os.chdir(repo)
         os.execv(executable, [str(executable), *flags, interview.prompt(list(paths))])

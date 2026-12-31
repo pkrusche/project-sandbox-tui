@@ -131,7 +131,7 @@ source = "skills/openspec-update-change"
 targets = [".agents/skills/openspec-update-change", ".claude/skills/openspec-update-change"]
 
 [catalogue]
-providers = ["codex", "claude-code", "gateway-openai", "gateway-anthropic", "gateway-gemini"]
+providers = ["codex", "claude-code", "gateway-openai", "gateway-anthropic", "gateway-gemini", "antigravity"]
 default_provider = "codex"
 
 [security]

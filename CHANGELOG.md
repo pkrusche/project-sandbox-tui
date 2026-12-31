@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Select Google Antigravity (`agy`) with project-sandbox 0.6.0. The
+  `antigravity` provider uses Gemini tiers and persona effort. Custom launches
+  and profiles also offer Gemini models from `:update-models`.
+
 ## [0.5.1] - 2026-12-11
 
 - Distinct bookmarks can run agents in parallel when they start on the protected

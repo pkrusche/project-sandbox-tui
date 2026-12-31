@@ -28,10 +28,11 @@ It asks the configured `sandbox.command` what it supports, from its `--help` and
 `doctor --json` output, and saves the result for the TUI's launch forms:
 
 ```text
-✓ launcher capabilities: from project-sandbox 0.5.0
+✓ launcher capabilities: from project-sandbox 0.6.0
 ✓ agent claude: host credentials
 ! agent pi: unavailable: no ~/.pi/agent on this host; use the agent gateway or --no-forward-credentials
 ✓ agent copilot: token login
+✓ agent agy: Gemini API key, login in sandbox
 ✓ agent bash: no credentials needed
 ✓ vcs access: full, read-only, hidden
 ✓ runtimes: apple-container unavailable (macOS only); docker usable (29.9.3; daemon reachable); podman usable (5.4.2; rootless, ready); chroot usable (unprivileged user namespaces available); auto selects docker
@@ -52,7 +53,7 @@ namely an unsupported agent, an agent unavailable on this host, an unavailable
 `security.egress` backend, managed network or VCS flags in `extra_args` while a
 security level is set, a `--vcs-access` mode or `--runtime` value the launcher
 does not list, an unusable `sandbox.runtime`, and gateway use with another agent
-or without a model. **Warnings:** a Claude or Codex model that is not in the
+or without a model. **Warnings:** a Claude, Codex or Antigravity model that is not in the
 model list, fast mode on an agent without it, direct `pi` or `opencode`
 selections with no `providers` configured, gateway profiles or
 `defaults.gateway` set while `network.agent_proxy` is empty, and actions naming
