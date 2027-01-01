@@ -667,8 +667,10 @@ class LaunchScreen(ModalScreen[LaunchSpec | None]):
         self._octopus_changed()
         self.query_one("#launch-hint", Static).update(KeyHints(self.default_hint))
         self._update_preview()
-        # after PromptArea has processed the same Changed (browse state, suggestion)
-        self.call_after_refresh(self._update_prompt_hint)
+        # PromptArea updates its history state before Changed bubbles here.
+        # A deferred refresh can run after the form has been dismissed.
+        if isinstance(event, TextArea.Changed):
+            self._update_prompt_hint()
 
     @on(PromptArea.SearchRequested)
     def _search_history(self, event: PromptArea.SearchRequested) -> None:

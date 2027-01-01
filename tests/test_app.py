@@ -1312,11 +1312,13 @@ def test_prompt_history_completion_browse_and_search(
         form = app.screen
         assert isinstance(form, LaunchScreen)
         area = form.query_one("#prompt", PromptArea)
-        assert "3 prompts in history" in str(form.query_one("#prompt-hint", Static).content)
+        hint = form.query_one("#prompt-hint", Static)
+        assert "3 prompts in history" in str(hint.content)
 
         # fish-style autosuggestion: newest entry extending the typed text
         await pilot.press("f", "i", "x")
         assert area.suggestion == " lint warnings"
+        assert "complete from history" in str(hint.content)
         await pilot.press("space", "t")
         assert area.suggestion == "he flaky parser test"
         await pilot.press("right")  # accept
@@ -1327,10 +1329,12 @@ def test_prompt_history_completion_browse_and_search(
         await pilot.pause()
         await pilot.press("ctrl+p")
         assert area.text == "fix lint warnings" and area.browse_position == (1, 2)
+        assert "history 1/2" in str(hint.content)
         await pilot.press("ctrl+p")
         assert area.text == "fix the flaky parser test"
         await pilot.press("ctrl+n", "ctrl+n")  # past the newest: back to the typed text
         assert area.text == "fix" and area.browse_position is None
+        assert "complete from history" in str(hint.content)
 
         # ctrl+r: search modal, filtered by the words typed so far
         area.replace_text("")
