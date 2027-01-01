@@ -38,7 +38,7 @@ def main() -> int:
     if sys.argv[1:3] == ["sessions", "stop"]:
         return int(os.environ.get("SBX_FAKE_STOP_EXIT", "0"))
     if sys.argv[1:] == ["--version"]:
-        print("project-sandbox 0.5.0")
+        print("project-sandbox 0.6.0")
         return 0
     p = argparse.ArgumentParser()
     p.add_argument("project")

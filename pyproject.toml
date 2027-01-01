@@ -28,7 +28,7 @@ dependencies = [
     "tomlkit>=0.13,<0.16",  # sbx-tui config set/unset: edit TOML, keeping comments
     # The sandbox launcher; also importable for agent/runtime discovery. 0.x
     # minors change CLI flags, so the upper bound is the next minor.
-    "project-sandbox>=0.5,<0.7",
+    "project-sandbox>=0.6.0,<0.7",
 ]
 
 [project.urls]
@@ -51,8 +51,8 @@ sbx-report = "project_sandbox_tui.feedback:main"
 dev = [
     "pytest>=9.1,<10",
     "pytest-xdist>=3.8,<4",  # parallel runs: uv run pytest -n auto
-    "ruff==0.17.3",
-    "ty==0.0.95",
+    "ruff==0.17.8",
+    "ty==1.5.0",
 ]
 
 [build-system]

@@ -249,7 +249,7 @@ class AgentControls(Vertical):
     def agent_status(self, agent: str) -> str:
         caps = self.caps
         if caps.discovered and agent not in caps.agents:
-            return f"{agent}: not supported by {caps_mod.launcher_name(caps)}"
+            return f"{agent}: {caps_mod.unsupported_agent_reason(caps, agent)}"
         result = caps_mod.agent_sources(
             agent, caps, gateway_configured=self.gateway_configured, cfg=self.cfg
         )

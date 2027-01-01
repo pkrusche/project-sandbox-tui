@@ -49,11 +49,11 @@ runtime and verifies job lifecycle, workspace skills, isolated commit summaries,
 stopping runs with `x`, and gateway egress. The gateway case also needs a
 configured egress sidecar.
 
-Install `project-sandbox` ≥ 0.5.0 and jj ≥ 0.46, then start Docker, Podman,
+Install `project-sandbox` ≥ 0.6.0 and jj ≥ 0.46, then start Docker, Podman,
 Apple Containers or Colima before running:
 
 ```sh
-uv tool install project-sandbox==0.5.0  # version used by the manual CI smoke job
+uv tool install project-sandbox==0.6.0  # version used by the manual CI smoke job
 scripts/test.sh -n 0 -v -s tests/test_container_smoke.py \
   --container-smoke --container-runtime docker
 ```
@@ -75,7 +75,7 @@ prints, and pass a short `--basetemp` such as one under
 In GitHub Actions, manually run **CI** with **container_smoke** enabled to run
 the Docker smoke on Python 3.12. This does not add container builds to normal
 pushes or pull requests. See the upstream
-[bash-agent workflow](https://github.com/pkrusche/project-sandbox/blob/v0.5.0/scripts/e2e-jj-workflow.sh)
+[bash-agent workflow](https://github.com/pkrusche/project-sandbox/blob/v0.6.0/scripts/e2e-jj-workflow.sh)
 for the underlying sandbox behavior.
 
 ### Colima stop smoke test

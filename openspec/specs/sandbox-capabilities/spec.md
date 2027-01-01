@@ -118,9 +118,9 @@ missing, older than one day, or was made by a different command or version.
 - **THEN** the form opens immediately using the built-in lists, and discovery runs in the background
 
 #### Scenario: Launcher upgraded
-- **GIVEN** cached capabilities were made with project-sandbox 0.4.1
-- **WHEN** `sandbox.command --version` reports 0.5.0
-- **THEN** the cache is treated as stale and refreshed
+- **GIVEN** cached capabilities were made with project-sandbox 0.5.0
+- **WHEN** `sandbox.command --version` reports 0.6.0 and its help lists `agy`
+- **THEN** the cache is refreshed and the open launch form offers `agy`
 
 ### Requirement: Config loading does not depend on fixed agent and runtime lists
 Loading configuration SHALL accept any well-formed agent name and any

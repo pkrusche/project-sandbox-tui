@@ -61,10 +61,14 @@ IDs are used exactly as configured.
 
 ## Google Antigravity
 
-With project-sandbox 0.6.0 or later, choose **Antigravity** in persona mode
-or `agy` in Custom and saved profiles. The direct provider passes the persona's
-effort and needs no gateway. If `catalogue.providers` limits the choices,
-include `antigravity` in that list.
+Choose **Antigravity** in persona mode or `agy` in Custom and saved profiles.
+The direct provider passes the persona's effort and needs no gateway. If
+`catalogue.providers` limits the choices, include `antigravity` in that list.
+
+If `agy` is missing from Custom, check the launcher command and version in
+`sbx-tui doctor`. Upgrade the launcher selected by `sandbox.command`
+(`uv tool upgrade project-sandbox` for a uv tool install, or `uv sync --locked`
+for `uv run sbx-tui` in this checkout), then restart the TUI.
 
 Run `agy models` on the host to check which IDs your account supports.
 Pin tiers under `[catalogue.models.antigravity]` to change only this route.

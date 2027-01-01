@@ -17,8 +17,8 @@ the owner. Keep corporate proxy, CA and egress backend settings in the global
 config. The sidecar policy is shared across projects on the runtime.
 See the [security levels and global-only settings](https://github.com/pkrusche/project-sandbox-tui/blob/main/docs/configuration.md#security-levels).
 
-With project-sandbox 0.5, firewall extra domains allow public addresses on
-TCP port 443. The GitHub allowance covers HTTPS endpoints. Pi, OpenCode and
+Firewall extra domains allow public addresses on TCP port 443.
+The GitHub allowance covers HTTPS endpoints. Pi, OpenCode and
 Bash have no implicit model-provider access through the firewall.
 For a direct firewall launch, choose only the providers the task needs.
 Each configured provider becomes available to every process in the sandbox.

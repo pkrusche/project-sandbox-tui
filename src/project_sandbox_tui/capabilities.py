@@ -574,6 +574,13 @@ def launcher_name(caps: Capabilities) -> str:
     return f"{shown} {caps.version}".strip()
 
 
+def unsupported_agent_reason(caps: Capabilities, agent: str) -> str:
+    who = launcher_name(caps)
+    if agent == "agy" and (version := _version_tuple(caps.version)) and version < (0, 6, 0):
+        return f"not supported before project-sandbox 0.6.0 (using {who})"
+    return f"not supported by {who}"
+
+
 def launch_problems(
     caps: Capabilities,
     *,
@@ -593,7 +600,8 @@ def launch_problems(
     who = launcher_name(caps)
     if agent not in caps.agents:
         problems.append(
-            f"agent {agent!r} is not supported by {who}; supported: {', '.join(caps.agents)}"
+            f"agent {agent!r} is {unsupported_agent_reason(caps, agent)}; "
+            f"supported: {', '.join(caps.agents)}"
         )
     vcs = flag_value(extra_args, "--vcs-access")
     if vcs is not None and vcs not in caps.vcs_modes:
@@ -645,7 +653,7 @@ def provider_availability(
         return Availability(False, reason="no agent gateway is configured (network.agent_proxy)")
     if caps.discovered and agent not in caps.agents:
         return Availability(
-            False, reason=f"agent {agent} is not supported by {launcher_name(caps)}"
+            False, reason=f"agent {agent} is {unsupported_agent_reason(caps, agent)}"
         )
     if row.gateway:
         return Availability(True, (AGENT_GATEWAY,))

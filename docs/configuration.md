@@ -236,7 +236,7 @@ When loading configuration, sbx-tui checks that agent and runtime names use
 lowercase letters, digits and dashes. It discovers supported agents,
 `--vcs-access` modes and runtimes by running the configured `sandbox.command`
 with `--help` and `doctor --json`.
-[Antigravity](models.md#google-antigravity) (`agy`) requires project-sandbox 0.6.0 or later.
+For Gemini models and sign-in options, see [Antigravity](models.md#google-antigravity) (`agy`).
 `sbx-tui doctor` reports unsupported settings. The TUI refuses launches when
 discovery shows that the agent, `--vcs-access` mode or `--runtime` is unsupported.
 If discovery fails, the TUI lets the launcher report any errors.

@@ -124,6 +124,50 @@ def test_unavailable_agent_is_marked_with_reason(
     run_app(repo, cfg, scenario)
 
 
+def test_launcher_upgrade_enables_antigravity_in_open_form(
+    repo: Path, fake_cfg: Callable[..., Config], monkeypatch: pytest.MonkeyPatch, empty_home: Path
+) -> None:
+    cfg = fake_cfg()
+    LastUsed(agent="copilot", profile="").save(repo)
+    old = dataclasses.replace(probed(cfg, ("copilot", "bash")), version="0.5.0")
+    capabilities.save(old, capabilities.cache_path(repo))
+    release = threading.Event()
+
+    def discover(self: SandboxTUI, command: list[str]) -> capabilities.Capabilities:
+        release.wait(10)
+
+        def runner(argv: list[str], timeout: float) -> tuple[int, str]:
+            if "--version" in argv:
+                return 0, "project-sandbox 0.6.0"
+            if "--help" in argv:
+                return 0, "--agent {claude,codex,opencode,pi,copilot,agy,bash}"
+            return 1, ""
+
+        return capabilities.refresh(command, repo, runner)
+
+    monkeypatch.setattr(SandboxTUI, "_discover_capabilities", discover)
+
+    async def scenario(app: SandboxTUI, pilot: Any) -> None:
+        form, controls = await open_form(app, pilot)
+        agent = field(form, "agent")
+        provider = field(form, "provider")
+        assert "agy" not in agent.options
+        assert "project-sandbox 0.6.0" in provider.labels["antigravity"]
+        release.set()
+        await wait_until(pilot, lambda: "agy" in agent.options)
+        assert provider.labels["antigravity"] == "Antigravity"
+        assert agent.value == "copilot"
+        agent.focus()
+        await pilot.press("l")
+        assert form.current_spec().agent == "agy" and not status(controls)
+        assert "--agent=agy" in str(form.query_one("#preview", Static).render())
+
+    try:
+        run_app(repo, cfg, scenario)
+    finally:
+        release.set()
+
+
 def test_unsupported_configured_agent_stays_shown(
     repo: Path, fake_cfg: Callable[..., Config], empty_home: Path
 ) -> None:

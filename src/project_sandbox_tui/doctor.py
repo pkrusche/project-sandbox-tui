@@ -52,7 +52,7 @@ from project_sandbox_tui.vcs import Branch, VcsError, detect, main_branch
 
 # The jj release CI tests against; older ones may lack template keywords or flags.
 TESTED_JJ = (0, 46, 0)
-MIN_PROJECT_SANDBOX = (0, 5, 0)
+MIN_PROJECT_SANDBOX = (0, 6, 0)
 
 Status = Literal["ok", "warn", "fail"]
 MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗"}
@@ -738,7 +738,7 @@ def check_agent_selections(
                 Check(
                     f"{key}.agent",
                     "fail",
-                    f"{agent!r} is not supported by {who}",
+                    f"{agent!r} is {capabilities.unsupported_agent_reason(caps, agent)}",
                     f"choose one of {', '.join(caps.agents)}",
                 )
             )

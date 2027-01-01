@@ -4,7 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Select Google Antigravity (`agy`) with project-sandbox 0.6.0. The
+- sbx-tui now requires project-sandbox 0.6.0 or newer. If you installed the
+  launcher separately with uv, run `uv tool upgrade project-sandbox` and
+  check the configured launcher with `sbx-tui doctor`.
+- Select Google Antigravity (`agy`) in the launch form. The
   `antigravity` provider uses Gemini tiers and persona effort. Custom launches
   and profiles also offer Gemini models from `:update-models`.
 
