@@ -213,9 +213,15 @@ def registered_workspace_name(repo: Path, path: Path) -> str:
     )
 
 
-_JJ_TEMPLATE = (
+def _local_bookmark_template(value: str) -> str:
+    # jj 0.48 lists deleted bookmarks pending Git export with --ignore-working-copy.
+    # Conflicted local bookmarks are still present and must stay visible.
+    return f'if(remote || !present, "", {value})'
+
+
+_JJ_TEMPLATE = _local_bookmark_template(
     # stringify: ``name`` prints names that need revset quoting quoted (``"fix-"``)
-    'if(remote, "", stringify(name) ++ "\\x00" ++ '
+    'stringify(name) ++ "\\x00" ++ '
     "if(normal_target, "
     'normal_target.change_id().shortest(8) ++ "\\x00" ++ '
     'json(normal_target.description().first_line()) ++ "\\x00" ++ '
@@ -223,7 +229,7 @@ _JJ_TEMPLATE = (
     # "current" in jj: the bookmark sits on the working-copy commit or its parent
     'if(normal_target.contained_in("@ | @-"), "1", "0") ++ "\\x00" ++ '
     "normal_target.commit_id(), "
-    '"\\x00" ++ json("(conflicted)") ++ "\\x000\\x000\\x00") ++ "\\n")'
+    '"\\x00" ++ json("(conflicted)") ++ "\\x000\\x000\\x00") ++ "\\n"'
 )
 
 
@@ -500,7 +506,7 @@ class JjBackend:
         # ``fix-`` must not silently mean the parents of ``fix``.
         start = start or "@-"
         pattern = f"exact:{json.dumps(start, ensure_ascii=False)}"
-        if self._jj("bookmark", "list", pattern, "-T", 'if(remote, "", "1")'):
+        if self._jj("bookmark", "list", pattern, "-T", _local_bookmark_template('"1"')):
             start = revset_symbol(start)
         # Not --ignore-working-copy: creating a bookmark is a write and should
         # see the latest snapshot of the user's working copy.
@@ -879,7 +885,7 @@ class JjBackend:
             "list",
             f"exact:{revset_symbol(name)}",
             "-T",
-            'if(remote, "", if(normal_target, normal_target.commit_id(), "conflicted"))',
+            _local_bookmark_template('if(normal_target, normal_target.commit_id(), "conflicted")'),
         )
         commit = (
             _run(["jj", "--no-pager", "--color=never", *args], self.root)
@@ -911,13 +917,15 @@ class JjBackend:
             raise VcsError(f"{target} has unresolved file conflicts")
         if not self._jj("log", "--no-graph", "-r", f"{old} & ::{new}", "-T", "commit_id"):
             raise VcsError(f"cannot fast-forward {main} to {target}: {main} is not an ancestor")
-        # Pin the inspected target, and let jj enforce forward-only movement
-        # again against main's current position in the mutation transaction.
+        # jj 0.48 allows sideways and backwards moves. Require both inspected
+        # commits in the move itself so a concurrent change leaves no destination.
+        source = f"exactly(bookmarks(exact:{revset_symbol(main)}), 1) & {old}"
         destination = (
             f"@ & {new}"
             if target == WORKING_COPY
-            else f"bookmarks(exact:{revset_symbol(target)}) & {new}"
+            else f"exactly(bookmarks(exact:{revset_symbol(target)}), 1) & {new}"
         )
+        destination = f"({source}):: & {destination}"
         if target == WORKING_COPY:
             _run(
                 [
@@ -982,8 +990,10 @@ class JjBackend:
             "bookmark",
             "list",
             "-T",
-            'if(remote, "", stringify(name) ++ "\\x00" ++ '
-            'if(normal_target, normal_target.commit_id(), "") ++ "\\n")',
+            _local_bookmark_template(
+                'stringify(name) ++ "\\x00" ++ '
+                'if(normal_target, normal_target.commit_id(), "") ++ "\\n"'
+            ),
         )
         local = dict(line.split("\0", 1) for line in bookmarks.splitlines())
         main_commit = local.get(main_branch(local, main) or "")

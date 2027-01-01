@@ -319,6 +319,8 @@ def test_delete_and_restore_bookmark(repo: Path, name: str) -> None:
     assert commit == backend._bookmark_commit("feature/x")
     assert name not in {b.name for b in backend.list_branches()}
     with pytest.raises(vcs.VcsError, match="does not exist"):
+        backend._bookmark_commit(name)
+    with pytest.raises(vcs.VcsError, match="does not exist"):
         backend.delete_bookmark(name)
     # Restoring also works once the commit has been abandoned, and revives it.
     jj(repo, "bookmark", "delete", "feature/x")
@@ -797,9 +799,16 @@ def test_fast_forward_refuses_conflicted_bookmarks(repo: Path, name: str) -> Non
     assert backend._jj("bookmark", "list") == before
 
 
-@pytest.mark.parametrize("changed", ["main", "target"])
+@pytest.mark.parametrize(
+    ("target", "changed", "destination"),
+    [
+        ("feature/x", "main", "side"),
+        ("feature/x", "feature/x", "next"),
+        ("next", "main", "feature/x"),  # still an ancestor, but undo would use the wrong commit
+    ],
+)
 def test_fast_forward_rechecks_at_mutation(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, changed: str
+    repo: Path, monkeypatch: pytest.MonkeyPatch, target: str, changed: str, destination: str
 ) -> None:
     from tests.conftest import add_bookmark, jj
 
@@ -807,20 +816,19 @@ def test_fast_forward_rechecks_at_mutation(
     add_bookmark(repo, "next", "next.txt", "next\n", start="feature/x")
     backend = vcs.detect(repo)
     old = backend._bookmark_commit("main")
-    side = backend._bookmark_commit("side")
+    expected = backend._bookmark_commit(destination) if changed == "main" else old
     original = backend._jj
 
     def concurrent_move(*args: str) -> str:
         if args[:2] == ("bookmark", "move"):
             # Simulate a bookmark changing after the preflight queries.
-            name, destination = ("main", "side") if changed == "main" else ("feature/x", "next")
-            jj(repo, "bookmark", "move", f"exact:{name}", "--to", destination)
+            jj(repo, "bookmark", "move", f"exact:{changed}", "--to", destination)
         return original(*args)
 
     monkeypatch.setattr(backend, "_jj", concurrent_move)
     with pytest.raises(vcs.VcsError):
-        backend.fast_forward("main", "feature/x")
-    assert backend._bookmark_commit("main") == (side if changed == "main" else old)
+        backend.fast_forward("main", target)
+    assert backend._bookmark_commit("main") == expected
 
 
 @pytest.mark.parametrize("per_commit", [False, True])
